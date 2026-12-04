@@ -79,7 +79,7 @@
     "lint-staged": "^17.6.0",
     "nanoid": "^5.1.16",
     "nitropack": "^2.14.0",
-    "nuxt": "^4.7.0",
+    "nuxt": "^4.7.1",
     "ofetch": "^1.5.1",
     "pinia": "^3.0.4",
     "qr-code-styling": "^1.9.2",
