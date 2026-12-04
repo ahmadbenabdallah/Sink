@@ -12,8 +12,13 @@ overrides:
   sharp: ^0.35.5
   katex: ^0.18.2
   brace-expansion@1: ^1.1.21
-  minimatch@>=7 <11.0.1: ^11.0.1
+  minimatch@>=7 <11.0.10: ^11.0.10
+  miniflare>ws: ^8.23.1
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  # Major bump, safe here: node-pre-gyp loads tar only in its install/package
+  # commands, which nothing runs; @vercel/nft uses only its binary lookup.
+  # Drop once node-pre-gyp itself moves past tar 7.
+  '@mapbox/node-pre-gyp>tar': ^8.1.2
 peerDependencyRules:
   allowedVersions:
     # Optional peers with ranges stricter than needed; build, lint and the full
