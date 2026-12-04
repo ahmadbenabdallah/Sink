@@ -17,6 +17,7 @@ overrides:
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
   # Major bump, safe here: node-pre-gyp loads tar only in its install/package
   # commands, which nothing runs; @vercel/nft uses only its binary lookup.
+  # Drop once node-pre-gyp itself moves past tar 7.
   '@mapbox/node-pre-gyp>tar': ^8.1.2
 peerDependencyRules:
   allowedVersions:
