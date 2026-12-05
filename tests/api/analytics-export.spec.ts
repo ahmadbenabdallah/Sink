@@ -542,7 +542,7 @@ describe('analytics rollups', { concurrent: false }, () => {
     await leave({ day: OLDEST, step: 'totals' })
     await runAnalyticsExport(env, options)
 
-    // Analytics Engine rejects grouping by a column renamed in the select ("unable to find
+    // Analytics Engine rejects `order by` on a column renamed in the select ("unable to find
     // type of column") and max/min on a String: checked against the live API.
     const start = dayStart(OLDEST)
     expect(sqls[0]).toBe(`select index1 as link_id, argMax(blob1, timestamp) as slug, SUM(_sample_interval) as visits, ROUND(COUNT(DISTINCT blob4) * SUM(_sample_interval) / COUNT()) as visitors, ROUND(COUNT(DISTINCT blob5) * SUM(_sample_interval) / COUNT()) as referers from sink where timestamp >= toDateTime(${start}) and timestamp < toDateTime(${start + 86_400}) group by link_id order by link_id limit 500 FORMAT JSONEachRow`)

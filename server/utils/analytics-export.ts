@@ -235,7 +235,7 @@ function totalsStatement(dataset: string, day: string, after: string | null): st
     .where(windowCondition(start, end))
   if (after !== null)
     query = query.where(sql<boolean>`index1 > ${sql.lit(after)}`)
-  // Group and order by the output names: Analytics Engine rejects a column renamed in the select.
+  // Order by the output names: Analytics Engine rejects `order by` on a column renamed in the select.
   const compiled = compileAnalyticsQuery(query
     .groupBy('link_id')
     .orderBy('link_id')
