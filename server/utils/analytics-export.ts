@@ -226,8 +226,8 @@ function totalsStatement(dataset: string, day: string, after: string | null): st
   let query = createAnalyticsQuery(dataset)
     .select([
       sql.ref('index1').as('link_id'),
-      // ponytail: the alphabetically largest slug if a link's slug changed that day.
-      sql<string>`max(${sql.ref(logsMap.slug!)})`.as('slug'),
+      // The slug of the day's last visit. Analytics Engine has no max/min on a String.
+      sql<string>`argMax(${sql.ref(logsMap.slug!)}, ${sql.ref('timestamp')})`.as('slug'),
       sql<number>`SUM(_sample_interval)`.as('visits'),
       weightedDistinct(logsMap.ip!).as('visitors'),
       weightedDistinct(logsMap.referer!).as('referers'),
@@ -235,9 +235,10 @@ function totalsStatement(dataset: string, day: string, after: string | null): st
     .where(windowCondition(start, end))
   if (after !== null)
     query = query.where(sql<boolean>`index1 > ${sql.lit(after)}`)
+  // Group and order by the output names: Analytics Engine rejects a column renamed in the select.
   const compiled = compileAnalyticsQuery(query
-    .groupBy('index1')
-    .orderBy('index1')
+    .groupBy('link_id')
+    .orderBy('link_id')
     .limit(sql.lit(ROLLUP_PAGE_ROWS)))
   return `${compiled} FORMAT JSONEachRow`
 }
@@ -256,9 +257,9 @@ function breakdownStatement(dataset: string, day: string, column: string, after:
   if (after)
     query = query.where(sql<boolean>`(index1 > ${sql.lit(after[0])} or (index1 = ${sql.lit(after[0])} and ${sql.ref(column)} > ${sql.lit(after[1])}))`)
   const compiled = compileAnalyticsQuery(query
-    .groupBy([sql.ref('index1'), sql.ref(column)])
-    .orderBy(sql.ref('index1'))
-    .orderBy(sql.ref(column))
+    .groupBy(['link_id', 'value'])
+    .orderBy('link_id')
+    .orderBy('value')
     .limit(sql.lit(ROLLUP_PAGE_ROWS)))
   return `${compiled} FORMAT JSONEachRow`
 }
