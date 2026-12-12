@@ -4,24 +4,24 @@ packages:
 strictPeerDependencies: true
 overrides:
   source-map-resolve@0.6.0>decode-uri-component: 0.5.1
-  vue-metamorph@3.3.4>glob: 14.0.6
+  vue-metamorph@3.3.4>glob: 14.0.9
   # stylus (optional vite peer, and postcss-styl via vue-metamorph) never runs: no .styl files.
   # It only calls glob.sync, which glob 14 keeps; its backslash paths would miss on Windows.
-  stylus>glob: ^14.0.6
-  vitepress@1.6.4>vite: ^6.4.4
+  stylus>glob: ^14.0.9
+  vitepress@1.6.4>vite: ^6.4.6
   # Security patches within the same major until wrangler / eslint plugins bump them.
-  tinypool: ^2.1.2
-  undici: ^7.29.0
-  sharp: ^0.35.5
-  katex: ^0.18.2
-  brace-expansion@1: ^1.1.21
-  minimatch@>=7 <11.0.10: ^11.0.10
-  miniflare>ws: ^8.23.1
-  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  tinypool: ^2.2.0
+  undici: ^7.30.5
+  sharp: ^0.35.6
+  katex: ^0.19.1
+  brace-expansion@1: ^1.1.22
+  minimatch@>=7 <11.0.10: ^11.0.12
+  miniflare>ws: ^8.23.2
+  '@esbuild-kit/core-utils>esbuild': ^0.28.2
   # Major bump, safe here: node-pre-gyp loads tar only in its install/package
   # commands, which nothing runs; @vercel/nft uses only its binary lookup.
   # Drop once node-pre-gyp itself moves past tar 7.
-  '@mapbox/node-pre-gyp>tar': ^8.1.2
+  '@mapbox/node-pre-gyp>tar': ^8.1.7
 peerDependencyRules:
   allowedVersions:
     # Optional peers with ranges stricter than needed; build, lint and the full
