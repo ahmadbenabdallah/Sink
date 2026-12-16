@@ -17,6 +17,9 @@ export default withNuxt(antfu(
     ],
     rules: {
       '@typescript-eslint/ban-ts-comment': 'off',
+      // New in @antfu/eslint-config v10; its autofix reflows 182 files (~5k lines) and would conflict with every upstream sync.
+      // Drop once upstream Sink adopts v10 and reformats.
+      'antfu/reasonable-newline': 'off',
       'no-console': 'off',
       'node/prefer-global/process': 'off',
       'vue/no-v-html': 'off',
