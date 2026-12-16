@@ -8,6 +8,10 @@ overrides:
   # stylus (optional vite peer, and postcss-styl via vue-metamorph) never runs: no .styl files.
   # It only calls glob.sync, which glob 14 keeps; its backslash paths would miss on Windows.
   stylus>glob: ^14.0.9
+  # css-select 5 (shadcn-vue CLI only) uses just parse, isTraversal and the enums. Only parse output
+  # changes: legacy :before-style pseudo-elements, which css-select rejects in both versions.
+  # css-what 8 is ESM-only, which its require() loads via Node's require(esm).
+  css-select>css-what: ^8.1.0
   vitepress@1.6.4>vite: ^6.4.6
   # Security patches within the same major until wrangler / eslint plugins bump them.
   tinypool: ^2.2.0
