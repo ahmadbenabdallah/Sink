@@ -4,6 +4,7 @@ import { chunk } from 'es-toolkit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { links, linkTags, linkTombstones, tags } from '../../server/database/schema'
 import { cleanupExpiredLinks } from '../../server/utils/link-cleanup'
+import { LINK_PASSWORD_HASH_PREFIX } from '../../shared/utils/link-password'
 import { clearLinkMigrationState, db, deleteStoredLinks, getD1Link, runScheduledTasks, setLinkStoreD1Mode } from '../utils'
 
 const now = 1800000000
@@ -77,19 +78,27 @@ describe('expired link cleanup', () => {
     expect(await cleanupExpiredLinks(env, '30')).toBe(0)
   })
 
-  it('uses runtime bindings for scheduled cleanup', async () => {
+  it('uses runtime bindings for scheduled cleanup', { timeout: 60_000 }, async () => {
     await setLinkStoreD1Mode()
     const [slug] = await seed([1])
+    await db.update(links).set({ password: 'plain-text-pass' }).where(eq(links.slug, slug!))
     const bindings = env as Cloudflare.Env & Record<string, unknown>
     const original = bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS
     const backups = new Set((await env.R2.list({ prefix: 'backups/' })).objects.map(object => object.key))
 
     try {
-      for (const retention of ['', '0']) {
-        bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS = retention
-        await runScheduledTasks()
-        expect(await getD1Link(slug!)).toEqual(retention === '' ? expect.objectContaining({ slug }) : null)
-      }
+      bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS = ''
+      await runScheduledTasks()
+      // Re-hashing is the last daily job, so a hashed password means this run is past its cleanup.
+      await vi.waitFor(async () => {
+        expect((await getD1Link(slug!))?.password?.startsWith(LINK_PASSWORD_HASH_PREFIX)).toBe(true)
+      }, { timeout: 30_000, interval: 250 })
+
+      bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS = '0'
+      await runScheduledTasks()
+      await vi.waitFor(async () => {
+        expect(await getD1Link(slug!)).toBeNull()
+      }, { timeout: 30_000, interval: 250 })
     }
     finally {
       if (original === undefined)

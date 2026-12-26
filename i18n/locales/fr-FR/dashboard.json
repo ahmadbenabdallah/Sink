@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "Tableau de bord",
+    "unreachable": "Impossible de joindre le tableau de bord.",
     "visits": "Visites",
     "views": "Vues",
     "visitors": "Visiteurs",

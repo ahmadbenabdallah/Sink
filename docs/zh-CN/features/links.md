@@ -84,7 +84,7 @@ Sink 采用极简代理设计，不做全站代理，也不使用额外域名或
 - **不处理子路径：** 请求 `/:slug/subpath` 不会被转发到目标地址。
 - **不转发运行时请求：** 不会代理网页运行时的动态 `import()`、`fetch()` 或 WebSocket 连接。
 
-例如，若代理的目标网页包含 `<script src="/assets/app.js">` 或 `<link rel="stylesheet" href="./style.css">`，浏览器在加载这些资源时会直接请求 Sink 自身的域名（如 `https://sink.example/assets/app.js`），导致 404 错误、样式丢失及脚本执行异常。只有所有静态资源均使用绝对外部 URL（例如完整 CDN 链接）的独立页面才可能正常展示。
+例如，若代理的目标网页包含 `<script src="/assets/app.js">` 或 `<link rel="stylesheet" href="./style.css">`，浏览器在加载这些资源时会直接请求 Sink 自身的域名（如 `https://sink.example/assets/app.js`），导致 404 错误、样式丢失及脚本执行异常。只有所有静态资源均使用绝对外部 URL（例如完整 CDN 链接）的独立页面才可能正常展示；由于代理页面处于沙箱中，其中的脚本不会运行。
 
 ### 如何开启
 
@@ -97,18 +97,19 @@ Sink 采用极简代理设计，不做全站代理，也不使用额外域名或
 
 ### 安全说明与防护机制
 
-::: warning 同源安全风险
-被代理的内容直接在你的 Sink 域名下提供，且**不包含 CSP sandbox 隔离**。
+::: warning 被代理的页面运行在沙箱中
+被代理的内容在你的 Sink 域名下提供，因此所有反代响应均附加 CSP `sandbox`，已有链接也会立即生效。在浏览器中，被代理的页面无法执行脚本、提交表单，也无法读取 Sink 管理后台的 Cookie 和 `localStorage`。
 
-这意味着上游返回的活动内容（HTML、JavaScript、SVG 等）会直接在 Sink 的**同源环境**中执行，可以读取该域名下的 Cookie 和 localStorage（包括管理后台的认证 Token）。**切勿代理不受信或不可控的目标。**
+被代理的页面仍会显示在你的域名下。**切勿代理不受信或不可控的目标。**
 :::
 
 Sink 保留了以下防护机制：
 
 - **私网目标拦截：** 仅允许代理公网 `http(s)` 目标，拦截 `localhost`、IPv4 私网与保留段，以及 IPv6 的 `::`、`::1`、ULA、链路本地、组播和 `::ffff:` 映射地址。字面 IP 检查无法防御针对域名的 DNS rebinding。上游重定向由运行时自动跟随，仅对初始目标进行公网校验。
 - **请求头过滤：** 客户端请求中的 `cookie`、`host`、hop-by-hop 头、`content-length`、`cf-*`、`x-forwarded-*`、`x-real-ip` 与 `x-link-*` 不会转发给上游；`authorization` 及其他自定义请求头会透传。Sink 会自动补全 `x-forwarded-for`、`x-forwarded-proto` 和 `x-forwarded-host`。
-- **响应头过滤：** 剥离上游返回的 hop-by-hop 头与 `set-cookie`。响应始终附加 `X-Content-Type-Options: nosniff`。
+- **响应头过滤：** 剥离上游返回的 hop-by-hop 头、`set-cookie`、`service-worker-allowed` 与 `clear-site-data`。响应始终附加 `X-Content-Type-Options: nosniff`。
 - **受保护链接隔离：** 密码验证或不安全警告表单确认后，会在同一次请求中以不带请求体的 GET 请求上游，表单中的密码绝不会发往上游。API 客户端可直接通过 `x-link-password` 和 `x-link-confirm: true` 请求头透传请求体（JSON/二进制）。带有密码或 unsafe 的链接响应统一附加 `Cache-Control: private, no-store`。
+- **连接器限制：** MCP 连接器需要 `full` 级别才能为链接开启代理模式。
 
 ## 健康检查
 

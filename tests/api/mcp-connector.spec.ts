@@ -1,7 +1,9 @@
 import { env } from 'cloudflare:workers'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { links, linkTags } from '../../server/database/schema'
 import { revokeToken } from '../../server/services/mcp/tokens'
-import { createTestConnector, db, deleteStoredLinks, fetch, fetchWithAuth, setLinkStoreD1Mode } from '../utils'
+import { createTestConnector, db, deleteStoredLinks, fetch, fetchWithAuth, getD1Link, postJson, setLinkStoreD1Mode } from '../utils'
 
 const MCP_PATH = '/api/mcp'
 const HEADERS = {
@@ -55,6 +57,19 @@ async function listTools(token: string): Promise<string[]> {
 
 async function callTool(token: string, name: string, args: Record<string, unknown> = {}) {
   return readPayload(await postMcp(token, 'tools/call', { name, arguments: args }))
+}
+
+async function seedExpiredLink(expiredAt = Math.floor(Date.now() / 1000) - 60) {
+  const slug = `connector-expired-${crypto.randomUUID()}`
+  const response = await postJson('/api/link/create', { slug, url: 'https://example.com/stored', comment: 'stored', tags: ['stored'] })
+  expect(response.status).toBe(201)
+  await db.update(links).set({ expiration: expiredAt, effectiveExpiresAt: expiredAt }).where(eq(links.slug, slug))
+  await env.KV.delete(`link:${slug}`)
+  return slug
+}
+
+async function readStoredLink(slug: string) {
+  return { link: await getD1Link(slug), tags: await db.select().from(linkTags).where(eq(linkTags.linkSlug, slug)) }
 }
 
 beforeEach(async () => {
@@ -130,6 +145,37 @@ describe('connector tokens on /api/mcp', () => {
     }
   })
 
+  it.each(['create_link', 'upsert_link'])('refuses a create token a reverse proxy link through %s', async (tool) => {
+    const { token } = await createTestConnector('create')
+    const slug = `connector-${crypto.randomUUID()}`
+
+    try {
+      const refused = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: true })
+      expect(refused.result?.isError).toBe(true)
+      expect(refused.result?.content[0].text).toContain('403')
+      expect((await callTool(token, 'get_link', { slug })).result?.content[0].text).toContain('404')
+
+      const plain = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: false })
+      expect(plain.result?.isError).toBeUndefined()
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
+  it.each(['create_link', 'upsert_link'])('lets a full token create a reverse proxy link through %s', async (tool) => {
+    const { token } = await createTestConnector('full')
+    const slug = `connector-${crypto.randomUUID()}`
+
+    try {
+      const created = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: true })
+      expect(created.result?.structuredContent.link.proxy).toBe(true)
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
   it('lets a full token change and delete a link', async () => {
     const { token } = await createTestConnector('full')
     const slug = `connector-${crypto.randomUUID()}`
@@ -142,6 +188,42 @@ describe('connector tokens on /api/mcp', () => {
 
       const deleted = await callTool(token, 'delete_link', { slug })
       expect(deleted.result?.structuredContent).toEqual({ slug, deleted: true })
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
+  // An import may store expiration 0, which is also the store's marker for a row being written.
+  it.each([
+    ['create_link', undefined],
+    ['upsert_link', undefined],
+    ['create_link', 0],
+    ['upsert_link', 0],
+  ])('refuses a create token that uses %s on an expired link (expiration %s)', async (tool, expiredAt) => {
+    const { token } = await createTestConnector('create')
+    const slug = await seedExpiredLink(expiredAt)
+
+    try {
+      const before = await readStoredLink(slug)
+      const refused = await callTool(token, tool, { url: 'https://example.com/replaced', slug })
+      expect(await readStoredLink(slug)).toEqual(before)
+      expect(refused.result?.isError).toBe(true)
+      expect(refused.result?.content[0].text).toBe(`${tool} failed: 409 Link already exists`)
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
+  it.each(['create_link', 'upsert_link'])('lets a full token replace an expired link with %s', async (tool) => {
+    const { token } = await createTestConnector('full')
+    const slug = await seedExpiredLink()
+
+    try {
+      const replaced = await callTool(token, tool, { url: 'https://example.com/replaced', slug })
+      expect(replaced.result?.isError).toBeUndefined()
+      expect(await readStoredLink(slug)).toMatchObject({ link: { url: 'https://example.com/replaced', comment: null }, tags: [] })
     }
     finally {
       await deleteStoredLinks([slug])

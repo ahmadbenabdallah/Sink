@@ -84,7 +84,7 @@ Because proxying applies only to the single request to `/:slug`, Sink:
 - **Does not route subpaths** (requests to `/:slug/subpath` are not forwarded to the destination).
 - **Does not proxy runtime requests** such as dynamic `import()`, `fetch()`, or WebSockets.
 
-For example, if the destination page references `<script src="/assets/app.js">` or `<link rel="stylesheet" href="./style.css">`, the browser will request those files from your Sink domain (`https://sink.example/assets/app.js`), resulting in 404 errors, broken styles, and script failures. Only self-contained pages whose assets use absolute external URLs (such as CDN links) can render properly.
+For example, if the destination page references `<script src="/assets/app.js">` or `<link rel="stylesheet" href="./style.css">`, the browser will request those files from your Sink domain (`https://sink.example/assets/app.js`), resulting in 404 errors, broken styles, and script failures. Only self-contained pages whose assets use absolute external URLs (such as CDN links) can render properly, and since proxied pages are sandboxed, their scripts do not run.
 
 ### How to enable
 
@@ -97,18 +97,19 @@ This flag only controls resolution: when disabled, links configured with proxy m
 
 ### Security notes and protections
 
-::: warning Same-origin security risk
-Proxied responses are served under your Sink domain and execute in the **same origin without a CSP sandbox**.
+::: warning Proxied pages are sandboxed
+Proxied responses are served under your Sink domain, so every one carries a CSP `sandbox` policy, including responses from existing links. In a browser, a proxied page cannot run scripts, submit forms, or read the cookies and `localStorage` of your Sink dashboard.
 
-Any active upstream content (HTML, JavaScript, SVG) runs in the same origin as your Sink dashboard and can access cookies and `localStorage` (including dashboard site tokens). **Never proxy untrusted or unknown destinations.**
+A proxied page still appears under your domain. **Never proxy untrusted or unknown destinations.**
 :::
 
 Sink enforces the following built-in protections:
 
 - **Private target blocking:** Only public `http(s)` targets are allowed. Requests to `localhost`, IPv4 private/reserved ranges, and IPv6 `::`, `::1`, ULA, link-local, multicast, or `::ffff:` mapped addresses are blocked. Literal-IP checks cannot defend against DNS rebinding on hostname targets. Upstream redirects are followed automatically by the runtime, and only the initial target is validated.
 - **Request header filtering:** Client `cookie`, `host`, hop-by-hop headers, `content-length`, `cf-*`, `x-forwarded-*`, `x-real-ip`, and `x-link-*` headers are stripped; `authorization` and other custom headers are forwarded. Sink automatically populates `x-forwarded-for`, `x-forwarded-proto`, and `x-forwarded-host`.
-- **Response header filtering:** Upstream hop-by-hop headers and `set-cookie` headers are stripped. Responses always include `X-Content-Type-Options: nosniff`.
+- **Response header filtering:** Upstream hop-by-hop, `set-cookie`, `service-worker-allowed`, and `clear-site-data` headers are stripped. Responses always include `X-Content-Type-Options: nosniff`.
 - **Protected link isolation:** When a visitor confirms a password or unsafe warning form, the upstream request is made within the same request as a bodyless GET, ensuring submitted passwords are never sent upstream. API clients can stream request bodies (JSON or binary) directly by passing `x-link-password` and `x-link-confirm: true` headers. Responses for password-protected or unsafe links are always marked `Cache-Control: private, no-store`.
+- **Connector restriction:** An MCP connector needs the `full` level to enable proxy mode on a link.
 
 ## Health check
 

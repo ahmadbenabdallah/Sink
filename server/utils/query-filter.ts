@@ -41,8 +41,11 @@ export function buildAnalyticsFilter(query: Query): RawBuilder<boolean> | undefi
   for (const blobKey of blobKeys) {
     const queryKey = blobsMap[blobKey] as keyof Query
     const value = query[queryKey]
-    if (typeof value === 'string' && value)
-      filters.push(inFilter(blobKey, queryValues(value))!)
+    if (typeof value === 'string' && value) {
+      const values = queryValues(value)
+      // Stored as '<flag> <name>,<country name>', so the comma is part of the value.
+      filters.push(inFilter(blobKey, queryKey === 'region' || queryKey === 'city' ? [value] : values)!)
+    }
   }
 
   if (query.startAt) {

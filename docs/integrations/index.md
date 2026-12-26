@@ -49,11 +49,11 @@ A connector token is a credential for the MCP endpoint only. Use one per agent, 
 
 Each token has a level:
 
-| Level    | The agent can                                          |
-| -------- | ------------------------------------------------------ |
-| `read`   | Read links and analytics.                              |
-| `create` | Also create links.                                     |
-| `full`   | Also change and delete links, and check their targets. |
+| Level    | The agent can                                                                      |
+| -------- | ---------------------------------------------------------------------------------- |
+| `read`   | Read links and analytics.                                                          |
+| `create` | Also create links, except reverse proxy links.                                     |
+| `full`   | Also create reverse proxy links, change and delete links, and check their targets. |
 
 Create one in the dashboard under **Settings → Connectors → MCP connectors**, which also lists each connector's usage. Each row's **⋯** menu renames it, rotates its token, revokes it or removes it. The same can be done through the API with the site token. The token is shown in this response only:
 
@@ -118,7 +118,7 @@ Analytics values such as referers, languages and browser names come from your vi
 Give an agent that reads analytics a `read` token, so that nothing it reads can lead it to change or delete a link.
 :::
 
-The write tools honor `NUXT_PUBLIC_PREVIEW_MODE` and the KV-to-D1 migration gate exactly as the REST API does, and analytics tools read the same sampled access log as the dashboard, so their counts are estimates. `update_link` changes only the fields it is sent: a field that is left out is kept, and `null` removes it. `tags` and `geo` are replaced as a whole, and `null` or an empty `password` clears protection. When the URL changes and `unsafe` is not sent, a stored warning is kept.
+The write tools honor `NUXT_PUBLIC_PREVIEW_MODE` and the KV-to-D1 migration gate exactly as the REST API does, and analytics tools read the same sampled access log as the dashboard, so their counts are estimates. `update_link` changes only the fields it is sent: a field that is left out is kept, and `null` removes it. `tags` and `geo` are replaced as a whole, and `null` or an empty `password` clears protection. When the URL changes and `unsafe` is not sent, a stored warning is kept. For `create_link` and `upsert_link`, a slug held by an expired link counts as taken (409) unless the connection has the `full` level, which replaces the expired link as the dashboard does.
 
 The endpoint sits under `/api/` so it stays out of the short-link namespace: a slug cannot contain a slash, so no link can shadow it and no reserved slug is needed. Upgrading never takes a slug away from an instance that already uses one.
 
