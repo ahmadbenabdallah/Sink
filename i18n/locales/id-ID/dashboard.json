@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "Dashboard",
+    "unreachable": "Dashboard tidak dapat dijangkau.",
     "visits": "Kunjungan",
     "views": "Tampilan",
     "visitors": "Pengunjung",

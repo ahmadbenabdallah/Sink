@@ -129,7 +129,7 @@ export async function upsertLink(event: H3Event, link: Link): Promise<LinkRespon
   if (await createLink(event, link))
     return { ...buildLinkResponse(event, link), status: 'created' }
 
-  // Another writer claimed the slug between the lookup and the insert.
+  // Another writer claimed the slug between the lookup and the insert, or an expired link holds it and this caller may not replace it.
   const racedLink = await getAuthoritativeLink(event, link.slug)
   if (!racedLink)
     throw createError({ status: 409, statusText: 'Link already exists', data: { code: 'link_exists' } })

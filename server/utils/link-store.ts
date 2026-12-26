@@ -23,6 +23,7 @@ import {
 } from '../services/link-store/d1'
 import { deleteLinkCache, isActiveLinkExpiration, putLinkCache, readLegacyKvLink } from '../services/link-store/kv'
 import { insertMigratedKvLink, readCompletedLinkMigrationMarker } from '../services/link-store/migration'
+import { levelAllows } from '../services/mcp/levels'
 import { normalizeLinkPasswordForStorage } from './link-password'
 
 export function normalizeSlug(event: H3Event, slug: string): string {
@@ -73,6 +74,11 @@ export async function getLinkWithMetadata(event: H3Event, slug: string): Promise
 }
 
 export async function createLink(event: H3Event, link: Link): Promise<boolean> {
+  // Creating over an expired link replaces it, which an MCP caller below `full` may not do.
+  const { mcpCaller } = event.context
+  if (mcpCaller && !levelAllows(mcpCaller.level, 'full') && await d1GetAnyLink(event, link.slug))
+    return false
+
   const result = await d1CreateLink(event, link)
   if (!result.created)
     return false

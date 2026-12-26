@@ -118,7 +118,7 @@ claude mcp add --transport http sink https://your-domain/api/mcp --header "Autho
 请给读取分析数据的代理使用 `read` 令牌，这样它读到的任何内容都无法让它修改或删除链接。
 :::
 
-写入类工具与 REST API 一样遵循 `NUXT_PUBLIC_PREVIEW_MODE` 和 KV 到 D1 的迁移门控；分析类工具读取与仪表盘相同的采样访问日志，因此结果为估算值。`update_link` 只修改传入的字段：省略的字段保持不变，传 `null` 则移除该字段。`tags` 和 `geo` 会整体替换，`password` 传 `null` 或空字符串会清除访问密码。URL 变更且未传 `unsafe` 时，已有的不安全警告会保留。
+写入类工具与 REST API 一样遵循 `NUXT_PUBLIC_PREVIEW_MODE` 和 KV 到 D1 的迁移门控；分析类工具读取与仪表盘相同的采样访问日志，因此结果为估算值。`update_link` 只修改传入的字段：省略的字段保持不变，传 `null` 则移除该字段。`tags` 和 `geo` 会整体替换，`password` 传 `null` 或空字符串会清除访问密码。URL 变更且未传 `unsafe` 时，已有的不安全警告会保留。对于 `create_link` 和 `upsert_link`，被已过期链接占用的 slug 视为已被占用（409）；只有 `full` 级别的连接可以像仪表盘那样替换该过期链接。
 
 该端点位于 `/api/` 之下，因此不占用短链接命名空间：slug 不能包含斜杠，所以没有短链接会遮蔽它，也无需保留 slug。升级不会夺走实例上已在使用的任何 slug。
 

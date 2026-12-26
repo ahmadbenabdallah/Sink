@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "仪表盘",
+    "unreachable": "无法连接到仪表盘。",
     "visits": "访问量",
     "views": "浏览量",
     "visitors": "访客数",

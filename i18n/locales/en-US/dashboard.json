@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "Dashboard",
+    "unreachable": "The dashboard could not be reached.",
     "visits": "Visits",
     "views": "Views",
     "visitors": "Visitors",
