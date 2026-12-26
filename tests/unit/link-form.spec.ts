@@ -4,9 +4,11 @@ import {
   createLinkFormInitialValues,
   getGeoRoutesUrlValidationError,
   getInvalidAdvancedSections,
+  getLinkPasswordInputValue,
   getLinkSlugValidationError,
   getLinkUrlValidationError,
   normalizeLinkFormSubmitPayload,
+  resolveLinkPasswordInput,
 } from '../../app/utils/link-form'
 import { LINK_PASSWORD_MASK_PREFIX } from '../../shared/utils/link-password'
 
@@ -121,6 +123,41 @@ describe('link form submit payload', () => {
     }), true)
 
     expect(payload.password).toBeUndefined()
+  })
+
+  describe('editing a masked password', () => {
+    const masked = `${LINK_PASSWORD_MASK_PREFIX}•••ret`
+
+    /** Runs each edit on the text the input shows, as the editor does, and returns the submitted password. */
+    function submitAfter(stored: string, isEdit: boolean, ...edits: ((shown: string) => string)[]) {
+      const password = edits.reduce(
+        (value, edit) => resolveLinkPasswordInput(edit(getLinkPasswordInputValue(value)), stored),
+        stored,
+      )
+      return normalizeLinkFormSubmitPayload(formValues({ password }), isEdit).password
+    }
+
+    it('submits only the typed text when a password is appended', () => {
+      expect(submitAfter(masked, true, shown => `${shown}N`, shown => `${shown}EW`)).toBe('NEW')
+    })
+
+    it('submits only the typed text when it replaces a selection', () => {
+      expect(submitAfter(masked, true, () => 'secret')).toBe('secret')
+    })
+
+    it('keeps the stored password when text is typed and deleted again', () => {
+      expect(submitAfter(masked, true, shown => `${shown}x`, shown => shown.slice(0, -1))).toBeUndefined()
+    })
+
+    it('keeps the stored password when only spaces are typed, which the server would trim to a clear', () => {
+      expect(submitAfter(masked, true, () => '  ')).toBeUndefined()
+    })
+
+    it('leaves typing on a link without a password unchanged', () => {
+      expect(submitAfter('', false, () => ' new ')).toBe(' new ')
+      expect(submitAfter('', false, () => 'x', () => '')).toBeUndefined()
+      expect(submitAfter('', true, () => 'x', () => '')).toBe('')
+    })
   })
 
   it('submits an explicit replacement password', () => {
