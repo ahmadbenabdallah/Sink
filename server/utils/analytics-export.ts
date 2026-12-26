@@ -1,4 +1,4 @@
-import { and, asc, sql as drizzleSql, eq, gte, isNull, like, lt, not, or } from 'drizzle-orm'
+import { and, asc, sql as drizzleSql, eq, gte, isNull, like, lt, lte, not, or } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { sql } from 'kysely'
 import { analyticsExportSteps } from '../database/schema'
@@ -220,7 +220,16 @@ function dayWindow(day: string): { start: number, end: number } {
   return { start, end: start + 86_400 }
 }
 
-/** One page of the day's totals, ordered by link id, starting after `after`. */
+/**
+ * A resume value cut before its first `'` or `\`: which escape Analytics
+ * Engine accepts for them is not documented. The cut value sorts before the
+ * whole one, so the page starts early and `rowsAfterKey` drops the extra rows.
+ */
+function resumeBound(value: string): string {
+  return value.split(/['\\]/, 1)[0]!
+}
+
+/** One page of the day's totals, ordered by link id, starting after `after`, or earlier when `resumeBound` cuts it. */
 function totalsStatement(dataset: string, day: string, after: string | null): string {
   const { start, end } = dayWindow(day)
   let query = createAnalyticsQuery(dataset)
@@ -234,7 +243,7 @@ function totalsStatement(dataset: string, day: string, after: string | null): st
     ])
     .where(windowCondition(start, end))
   if (after !== null)
-    query = query.where(sql<boolean>`index1 > ${sql.lit(after)}`)
+    query = query.where(sql<boolean>`index1 > ${sql.lit(resumeBound(after))}`)
   // Order by the output names: Analytics Engine rejects `order by` on a column renamed in the select.
   const compiled = compileAnalyticsQuery(query
     .groupBy('link_id')
@@ -243,7 +252,7 @@ function totalsStatement(dataset: string, day: string, after: string | null): st
   return `${compiled} FORMAT JSONEachRow`
 }
 
-/** One page of a dimension, ordered by `(link id, value)`, starting after `after`. */
+/** One page of a dimension, ordered by `(link id, value)`, starting after `after`, or earlier when `resumeBound` cuts it. */
 function breakdownStatement(dataset: string, day: string, column: string, after: [string, string] | null): string {
   const { start, end } = dayWindow(day)
   let query = createAnalyticsQuery(dataset)
@@ -254,8 +263,10 @@ function breakdownStatement(dataset: string, day: string, column: string, after:
       weightedDistinct(logsMap.ip!).as('visitors'),
     ])
     .where(windowCondition(start, end))
-  if (after)
-    query = query.where(sql<boolean>`(index1 > ${sql.lit(after[0])} or (index1 = ${sql.lit(after[0])} and ${sql.ref(column)} > ${sql.lit(after[1])}))`)
+  if (after) {
+    const [link, value] = [sql.lit(resumeBound(after[0])), sql.lit(resumeBound(after[1]))]
+    query = query.where(sql<boolean>`(index1 > ${link} or (index1 = ${link} and ${sql.ref(column)} > ${value}))`)
+  }
   const compiled = compileAnalyticsQuery(query
     .groupBy(['link_id', 'value'])
     .orderBy('link_id')
@@ -310,6 +321,20 @@ async function queryRollup(options: AnalyticsExportOptions, statement: string, h
   }
 }
 
+/**
+ * Drops the rows up to the saved key's own row, which a cut key reads again.
+ * shortcut: more than 499 values of one link between the cut and the whole key never get past it, send the whole key with an escape checked against the live API if `resume_key_stuck` shows up.
+ */
+function rowsAfterKey(rows: unknown[][], key: string[]): unknown[][] {
+  if (key.every(part => resumeBound(part) === part))
+    return rows
+  const index = rows.findIndex(row => key.every((part, column) => row[column] === part))
+  // Continuing would skip rows, or ask for the same page forever.
+  if (index === -1 || (rows.length === ROLLUP_PAGE_ROWS && index === rows.length - 1))
+    throw new StepError('resume_key_stuck')
+  return rows.slice(index + 1)
+}
+
 function pageJson(rows: unknown[][]): string {
   const json = JSON.stringify(rows)
   if (new TextEncoder().encode(json).length > MAX_PAGE_JSON_BYTES)
@@ -338,22 +363,25 @@ const BREAKDOWN_UPSERT = `INSERT INTO analytics_daily_breakdown (dimension, day,
 async function runRollupStep(env: Cloudflare.Env, step: ClaimedStep, options: AnalyticsExportOptions, now: number): Promise<number> {
   const after = step.nextKey === null ? null : JSON.parse(step.nextKey) as unknown
   let rows: unknown[][]
+  let fullPage: boolean
   let upsert: D1PreparedStatement
   if (step.step === 'totals') {
     const answer = await queryRollup(options, totalsStatement(options.dataset, step.day, after as string | null), after !== null)
-    rows = answer.map(row => [rowText(row.link_id), rowText(row.slug), rowCount(row.visits), rowCount(row.visitors), rowCount(row.referers)])
+    fullPage = answer.length === ROLLUP_PAGE_ROWS
+    rows = rowsAfterKey(answer.map(row => [rowText(row.link_id), rowText(row.slug), rowCount(row.visits), rowCount(row.visitors), rowCount(row.referers)]), after === null ? [] : [after as string])
     upsert = env.DB.prepare(TOTALS_UPSERT).bind(step.day, pageJson(rows))
   }
   else {
     const dimension = step.step.slice('breakdown:'.length)
     const column = logsMap[dimension as keyof typeof logsMap] as string
     const answer = await queryRollup(options, breakdownStatement(options.dataset, step.day, column, after as [string, string] | null), after !== null)
-    rows = answer.map(row => [rowText(row.link_id), rowText(row.value), rowCount(row.visits), rowCount(row.visitors)])
+    fullPage = answer.length === ROLLUP_PAGE_ROWS
+    rows = rowsAfterKey(answer.map(row => [rowText(row.link_id), rowText(row.value), rowCount(row.visits), rowCount(row.visitors)]), (after ?? []) as string[])
     upsert = env.DB.prepare(BREAKDOWN_UPSERT).bind(dimension, step.day, pageJson(rows))
   }
 
   const last = rows.at(-1)
-  const nextKey = rows.length === ROLLUP_PAGE_ROWS
+  const nextKey = fullPage
     ? JSON.stringify(step.step === 'totals' ? last![0] : [last![0], last![1]])
     : null
   const progress = nextKey === null
@@ -442,6 +470,9 @@ async function firstRecordTime(options: AnalyticsExportOptions, fromDay: string)
  * for. Days that already left the window are not touched: they read as
  * without data, never as zero. When the query fails, nothing is seeded, the
  * steps already seeded still run, and the next run asks again.
+ *
+ * Steps parked for a day get another chance here, from the oldest record's day
+ * on: an earlier day has no records left, and would complete as empty.
  */
 async function seedSteps(env: Cloudflare.Env, db: Database, days: string[], options: AnalyticsExportOptions, now: number): Promise<void> {
   const newest = days.at(-1)!
@@ -460,6 +491,12 @@ async function seedSteps(env: Cloudflare.Env, db: Database, days: string[], opti
     return
   }
   const seeded = daysFromFirstRecord(days, firstRecord)
+
+  const released = await db.update(analyticsExportSteps)
+    .set({ parkedAt: null, attempts: 0 })
+    .where(and(gte(analyticsExportSteps.day, seeded[0]!), lte(analyticsExportSteps.parkedAt, now - DAY_MS / 1000)))
+  if (released.meta.changes)
+    console.log({ event: 'analytics_export.steps_released', steps: released.meta.changes })
 
   // One insert, so the newest day's `totals` existing means every step does.
   // Budget rows older than the window are no longer read.
