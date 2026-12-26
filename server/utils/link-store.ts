@@ -22,7 +22,7 @@ import {
   d1UpdateLink,
 } from '../services/link-store/d1'
 import { deleteLinkCache, isActiveLinkExpiration, putLinkCache, readLegacyKvLink } from '../services/link-store/kv'
-import { insertMigratedKvLink, readCompletedLinkMigrationMarker } from '../services/link-store/migration'
+import { insertMigratedKvLink } from '../services/link-store/migration'
 import { levelAllows } from '../services/mcp/levels'
 import { normalizeLinkPasswordForStorage } from './link-password'
 
@@ -49,14 +49,21 @@ export async function getLink(event: H3Event, slug: string, cacheTtl?: number): 
   if (cached.link)
     return cached.link
 
-  if (!await readCompletedLinkMigrationMarker(event.context.cloudflare.env))
-    return null
-
-  const stored = await d1GetActiveLink(event, slug)
+  const stored = await d1GetActiveLink(event, slug, { requireCompletedMigration: true })
   if (!stored)
     return null
   // A failed write needs no delete here: there was no usable entry, and redirects must not use up the daily delete limit.
-  await writeThroughCache(event, stored.link, stored.effectiveExpiresAt)
+  // A failed check after the write does: the entry is there and nothing confirmed it.
+  const refill = writeThroughCache(event, stored.link, stored.effectiveExpiresAt).then(() => {}, async (error: unknown) => {
+    console.error({ event: 'link_cache.operation.failed', operation: 'read-through', slug, error: error instanceof Error ? error.message : String(error) })
+    await deleteLinkCache(event, slug)
+  })
+  // The visitor does not wait for the cache.
+  const { context } = event.context.cloudflare
+  if (context)
+    context.waitUntil(refill)
+  else
+    await refill
   return stored.link
 }
 
