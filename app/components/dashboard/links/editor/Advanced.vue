@@ -64,6 +64,11 @@ function getGeoRows(field: AnyFieldApi) {
 
 const storedPassword = props.form.getFieldValue('password')
 
+// The Clear button removes itself when clicked, which would drop keyboard focus to the dialog.
+function focusPasswordInput() {
+  document.getElementById(`${props.idPrefix}-password`)?.focus()
+}
+
 const aiOgPending = ref(false)
 async function aiOg() {
   const url = props.form.getFieldValue('url') as string
@@ -232,6 +237,8 @@ async function aiOg() {
                 autocomplete="new-password"
                 data-1p-ignore
                 data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
                 @blur="field.handleBlur"
                 @input="field.handleChange(resolveLinkPasswordInput(($event.target as HTMLInputElement).value, storedPassword))"
               />
@@ -242,7 +249,7 @@ async function aiOg() {
                 variant="ghost"
                 size="sm"
                 :aria-labelledby="`${idPrefix}-password-clear ${idPrefix}-password-label`"
-                @click="field.handleChange('')"
+                @click="field.handleChange(''); focusPasswordInput()"
               >
                 {{ $t('links.form.utm_clear') }}
               </Button>
