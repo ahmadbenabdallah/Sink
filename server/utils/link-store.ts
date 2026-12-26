@@ -35,12 +35,8 @@ export function buildShortLink(event: H3Event, slug: string): string {
   return `${getRequestProtocol(event)}://${getRequestHost(event)}/${slug}`
 }
 
-/** Resolves to false when the cache write failed, so an older entry may still be there. */
+/** Resolves to false when nothing was cached, so an older entry may still be there. */
 async function writeThroughCache(event: H3Event, link: Link, effectiveExpiresAt?: number | null): Promise<boolean> {
-  if (!isActiveLinkExpiration(effectiveExpiresAt)) {
-    await deleteLinkCache(event, link.slug)
-    return true
-  }
   if (!await putLinkCache(event, link, effectiveExpiresAt))
     return false
   if (!await d1HasActiveLinkVersion(event, link))
@@ -85,8 +81,8 @@ export async function createLink(event: H3Event, link: Link): Promise<boolean> {
   const result = await d1CreateLink(event, link)
   if (!result.created)
     return false
-  if (!await writeThroughCache(event, link, result.effectiveExpiresAt))
-    await deleteLinkCache(event, link.slug)
+  // No delete when nothing was cached: a create-level connector could repeat it until the daily delete limit is used up.
+  await writeThroughCache(event, link, result.effectiveExpiresAt)
   return true
 }
 

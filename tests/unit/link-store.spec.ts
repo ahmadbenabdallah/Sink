@@ -81,12 +81,12 @@ describe('when the cache write fails', () => {
     expect(mocks.deleteLinkCache).toHaveBeenCalledWith(event, link.slug)
   })
 
-  it('drops an entry left by an earlier link after a create and still reports success', async () => {
+  it('spends no delete after a create, which a create-level connector could repeat', async () => {
     mocks.d1CreateLink.mockResolvedValue({ created: true, effectiveExpiresAt: null })
 
     await expect(createLink(event, link)).resolves.toBe(true)
 
-    expect(mocks.deleteLinkCache).toHaveBeenCalledWith(event, link.slug)
+    expect(mocks.deleteLinkCache).not.toHaveBeenCalled()
   })
 
   it('spends no delete on a redirect, which only writes when no entry was usable', async () => {

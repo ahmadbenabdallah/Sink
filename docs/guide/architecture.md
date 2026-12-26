@@ -24,7 +24,7 @@ Sink runs the dashboard, API, and short-link redirects on Cloudflare Workers or 
 | `R2`         | R2               | Optional    | Object storage for backups and social images   |
 | `AI`         | Workers AI       | Optional    | Suggests short codes and titles                |
 
-**D1** is where links are really stored. **KV** is a fast copy used for redirects. After you save a link, Sink updates the cache; if the cache is wrong, it is dropped and reloaded from D1.
+**D1** is where links are really stored. **KV** is a fast copy used for redirects. After you save a link, Sink updates the cache; if the cache is wrong, it is dropped and reloaded from D1. A cached copy lasts at most 24 hours.
 
 After the first deploy, open **Dashboard → Links** once so Sink can finish storage setup. Until then, most link APIs fail with “storage not ready” (HTTP 423). See [storage setup / migration](/storage/kv-to-d1).
 

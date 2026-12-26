@@ -99,6 +99,20 @@ describe('d1 link integration', () => {
     expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: 'https://tampered.example/' })
   })
 
+  it('caches a link without an expiration for a day and keeps it unexpiring', async () => {
+    const link = makeLink()
+    const before = Math.floor(Date.now() / 1000)
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+
+    const { keys } = await env.KV.list({ prefix: `link:${link.slug}` })
+    expect(keys[0]?.expiration).toBeGreaterThanOrEqual(before + 86_400)
+    expect(keys[0]?.expiration).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 86_400)
+    expect(await getStoredLink(link.slug)).not.toHaveProperty('expiration')
+    expect(await getD1Link(link.slug)).toMatchObject({ expiration: null, effectiveExpiresAt: null })
+    const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
+    expect(redirect.headers.get('Location')).toBe(link.url)
+  })
+
   it('stops serving the old target when the cache refuses the edited link', async () => {
     const link = makeLink()
     expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
