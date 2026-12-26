@@ -704,6 +704,19 @@ describe('d1 link integration', () => {
     expect(reason).not.toBe('Failed to migrate link')
   })
 
+  it('keeps the reason for a malformed legacy KV link short', async () => {
+    await clearLinkMigrationState()
+    const slug = trackSlug(`malformed-geo-${crypto.randomUUID()}`)
+    const geo = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`bad${i}`, 'not-a-url']))
+    await env.KV.put(`link:${slug}`, JSON.stringify({ url: 'https://example.com/geo', tags: [], geo }))
+
+    const response = await postJson('/api/link/migration/run', { force: true })
+    const result = await response.json() as LinkMigrationRunResult
+    const reason = result.failedItems.find(item => item.key === `link:${slug}`)?.reason
+    expect(reason).toBeTruthy()
+    expect(reason!.split('; ').length).toBeLessThanOrEqual(5)
+  })
+
   it('reports a KV value that is not JSON with a specific reason', async () => {
     await clearLinkMigrationState()
     const slug = trackSlug(`corrupt-json-${crypto.randomUUID()}`)

@@ -148,7 +148,7 @@ export default eventHandler(async (event): Promise<LinkMigrationRunResult> => {
       const parsed = parseLegacyKvLink(value, key.name.slice(5))
       if (!parsed.success) {
         result.failed++
-        result.failedItems.push({ key: key.name, reason: parsed.error.issues.map(issue => issue.message).join('; ') })
+        result.failedItems.push({ key: key.name, reason: parsed.error.issues.slice(0, 5).map(issue => issue.message).join('; ') })
         continue
       }
 
