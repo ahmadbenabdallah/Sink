@@ -26,13 +26,15 @@ function isForwardedRequestHeader(name: string): boolean {
     && !PROXY_SKIPPED_REQUEST_PREFIXES.some(prefix => name.startsWith(prefix))
 }
 
-// Hop-by-hop and credential headers are never reflected to the client.
+// Hop-by-hop, credential, and origin-wide headers are never reflected to the client.
 const PROXY_SKIPPED_RESPONSE_HEADERS = new Set([
+  'clear-site-data',
   'connection',
   'content-encoding',
   'content-length',
   'keep-alive',
   'proxy-authenticate',
+  'service-worker-allowed',
   'set-cookie',
   'te',
   'trailer',
@@ -70,6 +72,8 @@ function buildUpstreamResponse(upstream: Response, privateCache: boolean): Respo
   }
   if (privateCache)
     headers.set('Cache-Control', 'private, no-store')
+  // Appended, not set: the upstream CSP stays, and browsers apply the last sandbox.
+  headers.append('Content-Security-Policy', 'sandbox')
   headers.set('X-Content-Type-Options', 'nosniff')
   return new Response(upstream.body, {
     status: upstream.status,

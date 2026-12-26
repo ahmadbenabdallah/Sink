@@ -49,11 +49,11 @@ A connector token is a credential for the MCP endpoint only. Use one per agent, 
 
 Each token has a level:
 
-| Level    | The agent can                                          |
-| -------- | ------------------------------------------------------ |
-| `read`   | Read links and analytics.                              |
-| `create` | Also create links.                                     |
-| `full`   | Also change and delete links, and check their targets. |
+| Level    | The agent can                                                                      |
+| -------- | ---------------------------------------------------------------------------------- |
+| `read`   | Read links and analytics.                                                          |
+| `create` | Also create links, except reverse proxy links.                                     |
+| `full`   | Also create reverse proxy links, change and delete links, and check their targets. |
 
 Create one in the dashboard under **Settings → Connectors → MCP connectors**, which also lists each connector's usage. Each row's **⋯** menu renames it, rotates its token, revokes it or removes it. The same can be done through the API with the site token. The token is shown in this response only:
 

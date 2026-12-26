@@ -402,13 +402,15 @@ describe('/', () => {
     expect(response.headers.get('allow')).toBe('GET, POST, OPTIONS')
   })
 
-  it('serves active proxied content without adding a CSP sandbox', async () => {
+  it('sandboxes active proxied content alongside the upstream CSP', async () => {
     mockUpstream({
       'sandbox.test': () => new Response('<html><body>served</body></html>', {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Content-Security-Policy': 'script-src https://upstream.example',
           'Set-Cookie': 'session=evil',
+          'Service-Worker-Allowed': '/',
+          'Clear-Site-Data': '"storage"',
         },
       }),
     })
@@ -418,13 +420,26 @@ describe('/', () => {
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('served')
 
-    // Only the upstream CSP survives; the proxy must not add a sandbox.
-    expect(response.headers.get('content-security-policy')).toBe('script-src https://upstream.example')
+    expect(response.headers.get('content-security-policy')).toBe('script-src https://upstream.example, sandbox')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(response.headers.get('set-cookie')).toBeNull()
+    expect(response.headers.get('service-worker-allowed')).toBeNull()
+    expect(response.headers.get('clear-site-data')).toBeNull()
   })
 
-  it('marks every proxied response nosniff without adding a CSP', async () => {
+  it('puts its sandbox after an upstream one, because browsers apply the last', async () => {
+    mockUpstream({
+      'relaxed.test': () => new Response('<html></html>', {
+        headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': 'sandbox allow-scripts allow-same-origin' },
+      }),
+    })
+    const slug = await createProxyLink('https://relaxed.test/')
+
+    const response = await fetch(`/${slug}`, { redirect: 'manual' })
+    expect(response.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-same-origin, sandbox')
+  })
+
+  it('marks every proxied response nosniff and sandboxed', async () => {
     mockUpstream({
       'types.test': () => new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } }),
       'binary.test': () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'application/octet-stream' } }),
@@ -433,11 +448,11 @@ describe('/', () => {
     const binSlug = await createProxyLink('https://binary.test/file.bin')
 
     const svgResponse = await fetch(`/${svgSlug}`, { redirect: 'manual' })
-    expect(svgResponse.headers.get('content-security-policy')).toBeNull()
+    expect(svgResponse.headers.get('content-security-policy')).toBe('sandbox')
     expect(svgResponse.headers.get('x-content-type-options')).toBe('nosniff')
 
     const binResponse = await fetch(`/${binSlug}`, { redirect: 'manual' })
-    expect(binResponse.headers.get('content-security-policy')).toBeNull()
+    expect(binResponse.headers.get('content-security-policy')).toBe('sandbox')
     expect(binResponse.headers.get('x-content-type-options')).toBe('nosniff')
     expect(binResponse.headers.get('content-type')).toBe('application/octet-stream')
   })
@@ -654,7 +669,7 @@ describe('proxied link gates', { concurrent: false }, () => {
     expect(await confirmed.text()).toContain('gated html')
     expect(confirmed.headers.get('cache-control')).toBe('private, no-store')
     expect(confirmed.headers.get('etag')).toBe('"abc"')
-    expect(confirmed.headers.get('content-security-policy')).toBeNull()
+    expect(confirmed.headers.get('content-security-policy')).toBe('sandbox')
     expect(seen.method).toBe('GET')
     expect(seen.hasBody).toBe(false)
   })

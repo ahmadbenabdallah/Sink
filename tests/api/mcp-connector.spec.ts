@@ -130,6 +130,37 @@ describe('connector tokens on /api/mcp', () => {
     }
   })
 
+  it.each(['create_link', 'upsert_link'])('refuses a create token a reverse proxy link through %s', async (tool) => {
+    const { token } = await createTestConnector('create')
+    const slug = `connector-${crypto.randomUUID()}`
+
+    try {
+      const refused = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: true })
+      expect(refused.result?.isError).toBe(true)
+      expect(refused.result?.content[0].text).toContain('403')
+      expect((await callTool(token, 'get_link', { slug })).result?.content[0].text).toContain('404')
+
+      const plain = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: false })
+      expect(plain.result?.isError).toBeUndefined()
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
+  it.each(['create_link', 'upsert_link'])('lets a full token create a reverse proxy link through %s', async (tool) => {
+    const { token } = await createTestConnector('full')
+    const slug = `connector-${crypto.randomUUID()}`
+
+    try {
+      const created = await callTool(token, tool, { url: 'https://example.com/connector-proxy', slug, proxy: true })
+      expect(created.result?.structuredContent.link.proxy).toBe(true)
+    }
+    finally {
+      await deleteStoredLinks([slug])
+    }
+  })
+
   it('lets a full token change and delete a link', async () => {
     const { token } = await createTestConnector('full')
     const slug = `connector-${crypto.randomUUID()}`
