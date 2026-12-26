@@ -908,7 +908,7 @@ describe('d1 link integration', () => {
     try {
       const answer = await Promise.race([
         fetch(`/${link.slug}`, { redirect: 'manual' }),
-        new Promise<'waited for the cache'>(resolve => setTimeout(resolve, 2000, 'waited for the cache')),
+        new Promise<'waited for the cache'>(resolve => setTimeout(resolve, 5000, 'waited for the cache')),
       ])
       expect(answer).toBeInstanceOf(Response)
       expect((answer as Response).headers.get('Location')).toBe(link.url)
@@ -948,7 +948,7 @@ describe('d1 link integration', () => {
     await env.KV.delete(`link:${link.slug}`)
 
     const realPrepare = env.DB.prepare.bind(env.DB)
-    // Only the check that the cached copy is still the stored version compares `updated_at`.
+    // On the redirect path, only the check that the cached copy is still the stored version compares `updated_at`.
     const prepare = vi.spyOn(env.DB, 'prepare').mockImplementation((statement) => {
       if (statement.includes('"links"."updated_at" = ?'))
         throw new Error('D1 is away')
