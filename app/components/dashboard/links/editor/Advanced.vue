@@ -62,10 +62,13 @@ function getGeoRows(field: AnyFieldApi) {
   }))
 }
 
-const storedPassword = props.form.getFieldValue('password')
+let storedPassword = props.form.getFieldValue('password')
 
-// The Clear button removes itself when clicked, which would drop keyboard focus to the dialog.
-function focusPasswordInput() {
+function removePassword(field: AnyFieldApi) {
+  field.handleChange('')
+  // Otherwise typing and deleting text would bring the stored password back.
+  storedPassword = ''
+  // The button removes itself when clicked, which would drop keyboard focus to the dialog.
   document.getElementById(`${props.idPrefix}-password`)?.focus()
 }
 
@@ -247,7 +250,7 @@ async function aiOg() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                @click="field.handleChange(''); focusPasswordInput()"
+                @click="removePassword(field)"
               >
                 {{ $t('links.form.clear_password') }}
               </Button>
