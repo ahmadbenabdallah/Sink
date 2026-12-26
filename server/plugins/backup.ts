@@ -1,5 +1,7 @@
 /// <reference path="../../worker-configuration.d.ts" />
 
+import { describeFailure } from '../services/mcp/failure'
+
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('cloudflare:scheduled', async (event) => {
     if (isAnalyticsExportRun(event))
@@ -12,6 +14,12 @@ export default defineNitroPlugin((nitroApp) => {
     }
 
     const env = event.env as Cloudflare.Env
-    await backupLinksToR2(env)
+    try {
+      await backupLinksToR2(env)
+    }
+    catch (error) {
+      // Nitro runs the cron hooks in series: a rejection here would skip the jobs after this one.
+      console.error({ event: 'backup.scheduled_failed', ...describeFailure(error) })
+    }
   })
 })

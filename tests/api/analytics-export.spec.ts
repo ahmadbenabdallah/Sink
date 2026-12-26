@@ -578,25 +578,136 @@ describe('analytics rollups', { concurrent: false }, () => {
 
     const start = dayStart(OLDEST)
     expect(sqls[0]).toBe(`select index1 as link_id, blob5 as value, SUM(_sample_interval) as visits, ROUND(COUNT(DISTINCT blob4) * SUM(_sample_interval) / COUNT()) as visitors from sink where timestamp >= toDateTime(${start}) and timestamp < toDateTime(${start + 86_400}) group by link_id, value order by link_id, value limit 500 FORMAT JSONEachRow`)
-    expect(sqls[1]).toContain(`and (index1 > 'id-04' or (index1 = 'id-04' and blob5 > 'host-099.example')) group by`)
+    expect(sqls[1]).toBe(sqls[0]!.replace(' group by', ` and (index1 > 'id-04' or (index1 = 'id-04' and blob5 > 'host-099.example')) group by`))
     expect(sqls).toHaveLength(3)
     expect(await rollupStep(OLDEST, 'breakdown:referer')).toMatchObject({ completedAt: expect.any(Number), attempts: 0 })
     const [row] = await db.select().from(analyticsDailyBreakdown).where(eq(analyticsDailyBreakdown.value, 'host-007.example')).limit(1)
     expect(row).toMatchObject({ dimension: 'referer', day: OLDEST, visits: 2, visitors: 1 })
   })
 
-  it('escapes visitor-controlled values in the resume key', async () => {
-    await leave({ day: OLDEST, step: 'breakdown:referer' })
+  // Analytics Engine rejects at least one way of escaping these characters in a literal.
+  for (const mark of ['\'', '\\']) {
+    it(`resumes after a value containing ${mark} without ever sending that character`, async () => {
+      await leave({ day: OLDEST, step: 'breakdown:city' })
+      const key = `🇮🇱 Ra${mark}anana,Israel`
+      const row = (link_id: string, value: string, i: number) => ({ link_id, value, visits: i + 1, visitors: 1 })
+      const values = [
+        ...Array.from({ length: 497 }, (_, i) => ['id-a', `a${String(i).padStart(4, '0')}`]),
+        ['id-a', '🇮🇱 Ra'],
+        ['id-a', '🇮🇱 Ra a'],
+        ['id-a', key],
+        ...Array.from({ length: 700 }, (_, i) => ['id-b', `c${String(i).padStart(4, '0')}`]),
+      ] as [string, string][]
+      const all = values.map(([link, value], i) => row(link, value, i))
+      const sqls: string[] = []
+      rollupAnswer = (sql) => {
+        sqls.push(sql)
+        const after = /index1 > '([^']*)' or \(index1 = '([^']*)' and blob8 > '([^']*)'\)\)/.exec(sql)
+        return lines(all.filter(({ link_id, value }) => !after || link_id > after[1]! || (link_id === after[2] && value > after[3]!)).slice(0, 500))
+      }
+
+      await runAnalyticsExport(env, options)
+      expect((await rollupStep(OLDEST, 'breakdown:city'))?.nextKey).toBe(JSON.stringify(['id-a', key]))
+
+      // The second answer is a full page; the two rows up to the key are dropped from it.
+      await runAnalyticsExport(env, options)
+      const start = dayStart(OLDEST)
+      expect(sqls[1]).toBe(`select index1 as link_id, blob8 as value, SUM(_sample_interval) as visits, ROUND(COUNT(DISTINCT blob4) * SUM(_sample_interval) / COUNT()) as visitors from sink where timestamp >= toDateTime(${start}) and timestamp < toDateTime(${start + 86_400}) and (index1 > 'id-a' or (index1 = 'id-a' and blob8 > '🇮🇱 Ra')) group by link_id, value order by link_id, value limit 500 FORMAT JSONEachRow`)
+      expect(await db.select().from(analyticsDailyBreakdown)).toHaveLength(998)
+      expect(await rollupStep(OLDEST, 'breakdown:city')).toMatchObject({ completedAt: null, attempts: 0, nextKey: JSON.stringify(['id-b', 'c0497']) })
+
+      await runAnalyticsExport(env, options)
+      const written = await db.select().from(analyticsDailyBreakdown).orderBy(analyticsDailyBreakdown.visits)
+      expect(written.map(({ linkId, value, visits }) => [linkId, value, visits])).toEqual(all.map(({ link_id, value, visits }) => [link_id, value, visits]))
+      expect(await rollupStep(OLDEST, 'breakdown:city')).toMatchObject({ completedAt: expect.any(Number), attempts: 0 })
+      expect((await db.select().from(analyticsExportBudget))[0]?.rowsWritten).toBe(1200)
+    })
+  }
+
+  it('resumes the totals after a link id containing an apostrophe', async () => {
+    await leave({ day: OLDEST, step: 'totals' })
+    await db.update(analyticsExportSteps).set({ nextKey: JSON.stringify('id\'b') }).where(and(eq(analyticsExportSteps.day, OLDEST), eq(analyticsExportSteps.step, 'totals')))
     const sqls: string[] = []
     rollupAnswer = (sql) => {
       sqls.push(sql)
-      return lines(sqls.length === 1 ? Array.from({ length: 500 }, (_, i) => ({ link_id: 'id-a', value: i === 499 ? `it's \\ ${i}` : `v${String(i).padStart(3, '0')}`, visits: 1, visitors: 1 })) : [])
+      return lines(['id\'a', 'id\'b', 'id\'c'].map(link_id => ({ link_id, slug: 's', visits: 1, visitors: 1, referers: 0 })))
     }
 
     await runAnalyticsExport(env, options)
+
+    expect(sqls[0]).toContain(`and index1 > 'id' group by`)
+    expect((await db.select().from(analyticsDaily)).map(row => row.linkId)).toEqual(['id\'c'])
+    expect((await rollupStep(OLDEST, 'totals'))?.completedAt).toEqual(expect.any(Number))
+  })
+
+  describe('with a saved key containing an apostrophe', () => {
+    const key = ['id-a', 'Ra\'anana']
+    const row = (value: string) => ({ link_id: 'id-a', value, visits: 1, visitors: 1 })
+    const before = Array.from({ length: 499 }, (_, i) => row(`Ra ${i}`))
+
+    beforeEach(async () => {
+      await leave({ day: OLDEST, step: 'breakdown:city' })
+      await db.update(analyticsExportSteps).set({ nextKey: JSON.stringify(key) }).where(and(eq(analyticsExportSteps.day, OLDEST), eq(analyticsExportSteps.step, 'breakdown:city')))
+    })
+
+    it.each([
+      ['its row is missing from the page', [row('Ra a'), row('Rb')]],
+      ['a full page has no row after it', [...before, row(key[1]!)]],
+    ])('counts an attempt and writes nothing when %s', async (_label, page) => {
+      rollupAnswer = () => lines(page)
+      const warns = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await runAnalyticsExport(env, options)
+
+      expect(await rollupStep(OLDEST, 'breakdown:city')).toMatchObject({ attempts: 1, completedAt: null, startedAt: null, nextKey: JSON.stringify(key) })
+      expect(await db.select().from(analyticsDailyBreakdown)).toHaveLength(0)
+      expect(await db.select().from(analyticsExportBudget)).toHaveLength(0)
+      expect(warns.mock.calls.map(([entry]) => entry)).toContainEqual({ event: 'analytics_export.step_failed', day: OLDEST, step: 'breakdown:city', attempts: 1, reason: 'resume_key_stuck' })
+    })
+
+    it('completes the step when a short page ends at its row', async () => {
+      rollupAnswer = () => lines([row('Ra a'), row(key[1]!)])
+
+      await runAnalyticsExport(env, options)
+
+      expect(await rollupStep(OLDEST, 'breakdown:city')).toMatchObject({ attempts: 0, completedAt: expect.any(Number) })
+      expect(await db.select().from(analyticsDailyBreakdown)).toHaveLength(0)
+    })
+  })
+
+  it('gives steps parked for a day another chance at the daily seeding, only for days Analytics Engine still holds', async () => {
+    const now = NOW / 1000
+    const nextKey = JSON.stringify(['id-a', 'Ra\'anana'])
+    const parked = { step: 'breakdown:city', attempts: 3, nextKey }
+    const park = (day: string, parkedAt: number) => ({ ...parked, day, parkedAt })
+    firstRecordDay = '2026-08-18'
+    await leave()
+    // The newest day has no steps yet, so this run seeds.
+    await db.delete(analyticsExportSteps).where(eq(analyticsExportSteps.day, NEWEST))
+    await db.delete(analyticsExportSteps).where(eq(analyticsExportSteps.step, 'breakdown:city'))
+    await db.insert(analyticsExportSteps).values([
+      park('2026-08-15', now - 200_000), // out of the window
+      park('2026-08-17', now - 200_000), // before the oldest record
+      park('2026-08-20', now - 86_400),
+      park('2026-08-21', now - 86_399),
+    ])
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    // This run's three steps are the newest day's first archive hours.
     await runAnalyticsExport(env, options)
 
-    expect(sqls[1]).toContain(`blob5 > 'it''s \\\\ 499'`)
+    expect(await rollupStep('2026-08-20', 'breakdown:city')).toMatchObject({ attempts: 0, parkedAt: null, completedAt: null, nextKey })
+    for (const day of ['2026-08-15', '2026-08-17', '2026-08-21'])
+      expect(await rollupStep(day, 'breakdown:city')).toMatchObject({ attempts: 3, parkedAt: expect.any(Number), completedAt: null, nextKey })
+    expect(logs.mock.calls.map(([entry]) => entry)).toContainEqual({ event: 'analytics_export.steps_released', steps: 1 })
+
+    // Later the same day nothing more is released, and the released step resumes from its key.
+    await leave({ day: '2026-08-20', step: 'breakdown:city' })
+    rollupAnswer = () => lines(['Ra\'anana', 'Tel Aviv'].map(value => ({ link_id: 'id-a', value, visits: 1, visitors: 1 })))
+    await runAnalyticsExport(env, { ...options, now: NOW + 3_600_000 })
+    expect((await rollupStep('2026-08-20', 'breakdown:city'))?.completedAt).toEqual(expect.any(Number))
+    expect((await db.select().from(analyticsDailyBreakdown)).map(({ day, value }) => [day, value])).toEqual([['2026-08-20', 'Tel Aviv']])
+    expect((await rollupStep('2026-08-21', 'breakdown:city'))?.parkedAt).toBe(now - 86_399)
   })
 
   it('stops the run without counting an attempt when a rollup query fails for every step', async () => {
