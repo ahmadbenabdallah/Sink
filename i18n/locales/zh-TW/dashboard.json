@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "儀表板",
+    "unreachable": "無法連線到儀表板。",
     "visits": "訪問次數",
     "views": "瀏覽次數",
     "visitors": "訪客人數",

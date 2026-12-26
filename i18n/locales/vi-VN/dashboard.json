@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "Bảng điều khiển",
+    "unreachable": "Không thể kết nối đến bảng điều khiển.",
     "visits": "Lượt truy cập",
     "views": "Lượt xem",
     "visitors": "Khách truy cập",
