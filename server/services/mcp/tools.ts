@@ -154,7 +154,7 @@ const linkTools: McpToolDefinition[] = [
   defineTool({
     name: 'create_link',
     level: 'create',
-    description: 'Create a short link. Fails when the slug is already taken; use upsert_link to reuse an existing link instead.',
+    description: 'Create a short link. Fails when the slug is already taken; use upsert_link to reuse an existing link instead. A slug held by an expired link counts as taken unless the connection has the full level, which replaces it.',
     inputSchema: McpCreateLinkSchema,
     annotations: { destructiveHint: false, idempotentHint: false },
     handler(event, args) {
@@ -174,7 +174,7 @@ const linkTools: McpToolDefinition[] = [
   defineTool({
     name: 'upsert_link',
     level: 'create',
-    description: 'Return the existing link for a slug, or create it when absent. The result reports whether it was `created` or `existing`.',
+    description: 'Return the existing link for a slug, or create it when absent. The result reports whether it was `created` or `existing`. A slug held by an expired link counts as taken unless the connection has the full level, which replaces it.',
     inputSchema: McpCreateLinkSchema,
     annotations: { destructiveHint: false, idempotentHint: true },
     handler(event, args) {
@@ -281,7 +281,8 @@ function slugArgument(event: H3Event, args: unknown): string | undefined {
  *
  * Only the tools the caller's level allows are registered. A tool above it is
  * absent from `tools/list`, and a call to it gets the SDK's tool-not-found
- * answer: this is the one place a level is enforced.
+ * answer. Levels are enforced here; `createLink` also refuses a caller below
+ * `full` a slug held by an expired link.
  *
  * Every call that reaches a tool is counted against the caller's daily limit
  * and logged, here and nowhere else. A call the SDK refuses first (a tool
