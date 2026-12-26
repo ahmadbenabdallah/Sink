@@ -48,14 +48,22 @@ const WEB_URL_RULE = { protocol: /^https?$/, message: 'URL must be a complete ht
 const StoredTargetSchema = z.string().trim().url().max(MAX_URL_LENGTH)
 const WebTargetSchema = z.string().trim().url(WEB_URL_RULE).max(MAX_URL_LENGTH)
 
+// Every two-letter code. More distinct keys than this means some are invalid.
+const MAX_GEO_ROUTES = 26 * 26
+
 function geoSchema(target: z.ZodString) {
-  return z.preprocess((value) => {
+  return z.preprocess((value, ctx) => {
     if (!value || typeof value !== 'object' || Array.isArray(value))
       return value
 
-    return Object.fromEntries(
+    const geo = Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([key, url]) => [key.trim().toUpperCase(), url]),
     )
+    if (Object.keys(geo).length > MAX_GEO_ROUTES) {
+      ctx.addIssue({ code: 'custom', message: `Geo routing rules must not exceed ${MAX_GEO_ROUTES} entries` })
+      return z.NEVER
+    }
+    return geo
   }, z.record(z.string().trim().regex(/^[A-Z]{2}$/), target))
 }
 

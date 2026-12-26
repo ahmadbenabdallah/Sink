@@ -27,7 +27,7 @@ export default eventHandler(async (event): Promise<ConnectorRemoveResponse> => {
   assertConnectorManager(event)
   assertConnectorChangesAllowed(event)
   assertJsonBody(event)
-  const { id } = await readValidatedBody(event, RemoveConnectorSchema.parse)
+  const { id } = await parseValidatedBody(event, RemoveConnectorSchema)
 
   const removed = await removeToken(useConnectorDatabase(event), id)
   if (!removed)

@@ -28,7 +28,7 @@ export default eventHandler(async (event): Promise<ConnectorRenameResponse> => {
   assertConnectorManager(event)
   assertConnectorChangesAllowed(event)
   assertJsonBody(event)
-  const { id, name } = await readValidatedBody(event, RenameConnectorSchema.parse)
+  const { id, name } = await parseValidatedBody(event, RenameConnectorSchema)
   const db = useConnectorDatabase(event)
 
   const connector = await renameToken(db, id, name)

@@ -80,7 +80,7 @@ function completedResult(): LinkMigrationRunResult {
 
 export default eventHandler(async (event): Promise<LinkMigrationRunResult> => {
   const body = await readBody<Record<string, unknown> | null>(event)
-  const input = LinkMigrationRunSchema.parse(Object.assign({}, getQuery(event), body))
+  const input = parseValidated(LinkMigrationRunSchema, Object.assign({}, getQuery(event), body))
   const { DB, KV } = event.context.cloudflare.env
   const db = drizzle(DB)
   const now = Math.floor(Date.now() / 1000)

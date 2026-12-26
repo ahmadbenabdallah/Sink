@@ -412,6 +412,7 @@ describe('d1 link integration', () => {
     await clearLinkMigrationState()
     expect((await fetch('/api/link/migration/status')).status).toBe(401)
     expect((await postJson('/api/link/migration/run', {}, false)).status).toBe(401)
+    expect((await postJson('/api/link/migration/run', { cursor: 42 })).status).toBe(400)
     expect((await postJson('/api/link/migration/run', { cursor: 'raw-cursor' })).status).toBe(400)
     const forged = `migration:v1:${btoa(JSON.stringify({ runId: crypto.randomUUID() }))}`
     expect((await postJson('/api/link/migration/run', { cursor: forged })).status).toBe(409)
