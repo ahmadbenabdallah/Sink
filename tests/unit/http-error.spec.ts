@@ -60,6 +60,14 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(fetchError({ statusMessage: 'Validation Error', message: 'not json' }), fallback)).toBe(fallback)
   })
 
+  it('reads the app-written reason from the bounded issue list', () => {
+    const reserved = { code: 'custom', path: 'slug', message: 'slug is reserved' }
+    const invalid = { code: 'invalid_format', path: 'url', message: 'Invalid URL' }
+    const body = (issues: unknown[]) => ({ statusMessage: 'Validation Error', message: 'url: Invalid URL', data: { message: 'url: Invalid URL', issues } })
+    expect(getErrorMessage(fetchError(body([invalid, reserved])), fallback)).toBe('slug is reserved')
+    expect(getErrorMessage(fetchError(body([invalid])), fallback)).toBe(fallback)
+  })
+
   it('falls back for generic, empty, long, multi-line and non-string reasons', () => {
     expect(getErrorMessage(fetchError({ statusMessage: 'Server Error' }), fallback)).toBe(fallback)
     expect(getErrorMessage(fetchError({ statusMessage: '  ' }), fallback)).toBe(fallback)

@@ -157,6 +157,52 @@ describe('/api/link/create', { concurrent: false }, () => {
     expect(rejected.status).toBe(400)
   })
 
+  it('keeps the 400 response small when the geo map holds more keys than there are country codes', async () => {
+    const response = await postJson('/api/link/create', {
+      url: 'https://example.com',
+      slug: `oversized-geo-${crypto.randomUUID()}`,
+      geo: Object.fromEntries(Array.from({ length: 2_000 }, (_, index) => [`invalid-key-${index}`, 'not-a-url'])),
+    })
+
+    expect(response.status).toBe(400)
+    const text = await response.text()
+    expect(text.length).toBeLessThan(2_048)
+
+    const body = JSON.parse(text) as { data: { message: string, issues: unknown[] } }
+    expect(body.data.message).toContain('676')
+    expect(body.data.issues).toHaveLength(1)
+  })
+
+  it('reports only the first five validation issues', async () => {
+    // Under the 676-key geo limit, so every entry is validated.
+    const response = await postJson('/api/link/create', {
+      url: 'not-a-url',
+      slug: `many-issues-${crypto.randomUUID()}`,
+      geo: Object.fromEntries(Array.from({ length: 500 }, (_, index) => [`bad-${index}`, 'not-a-url'])),
+    })
+
+    expect(response.status).toBe(400)
+    const text = await response.text()
+    expect(text.length).toBeLessThan(2_048)
+
+    const body = JSON.parse(text) as { statusMessage: string, message: string, data: { message: string, issues: unknown[] } }
+    expect(body.statusMessage).toBe('Validation Error')
+    expect(body.data.issues).toHaveLength(5)
+    expect(body.data.issues[0]).toEqual({ code: 'invalid_format', path: 'url', message: 'URL must be a complete http:// or https:// address' })
+    expect(body.data.message).toContain('more)')
+    expect(body.message).toBe(body.data.message)
+  })
+
+  it('accepts a geo target for every two-letter code, counting keys after normalization', async () => {
+    const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+    const geo = Object.fromEntries(letters.flatMap(a => letters.map(b => [a + b, 'https://example.com/geo'])))
+    const response = await postJson('/api/link/create', { ...createLinkPayload(), geo: { cn: 'https://example.com/lower', ...geo } })
+
+    expect(response.status).toBe(201)
+    const data = await response.json() as { link: { geo: Record<string, string> } }
+    expect(data.link.geo).toEqual(geo)
+  })
+
   it('returns 409 when slug already exists', async () => {
     const payload = createLinkPayload()
     await postJson('/api/link/create', payload)

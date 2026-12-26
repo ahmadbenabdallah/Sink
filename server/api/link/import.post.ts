@@ -16,15 +16,17 @@ defineRouteMeta({
 export default eventHandler(async (event) => {
   assertLinkWritesAllowed(event, 'import')
 
-  const importData = await readValidatedBody(event, ImportDataSchema.parse)
   const { importRequestLimit } = useRuntimeConfig(event)
-  if (importData.links.length > importRequestLimit) {
+  const body = await readBody<{ links?: unknown } | null>(event, { strict: true })
+  // Before validation, so an oversized import does not pay for checking every link.
+  if (Array.isArray(body?.links) && body.links.length > importRequestLimit) {
     throw createError({
       status: 400,
       statusText: `Too many links. Maximum ${importRequestLimit} links per request.`,
       data: { code: 'too_many_links', max: importRequestLimit },
     })
   }
+  const importData = parseValidated(ImportDataSchema, body)
 
   const result: ImportResult = {
     success: 0,

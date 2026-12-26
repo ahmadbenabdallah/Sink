@@ -27,7 +27,7 @@ export default eventHandler(async (event): Promise<ConnectorRotateResponse> => {
   assertConnectorManager(event)
   assertConnectorChangesAllowed(event)
   assertJsonBody(event)
-  const { id } = await readValidatedBody(event, RotateConnectorSchema.parse)
+  const { id } = await parseValidatedBody(event, RotateConnectorSchema)
   const db = useConnectorDatabase(event)
 
   const rotated = await rotateToken(db, id)

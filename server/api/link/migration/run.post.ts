@@ -80,7 +80,7 @@ function completedResult(): LinkMigrationRunResult {
 
 export default eventHandler(async (event): Promise<LinkMigrationRunResult> => {
   const body = await readBody<Record<string, unknown> | null>(event)
-  const input = LinkMigrationRunSchema.parse(Object.assign({}, getQuery(event), body))
+  const input = parseValidated(LinkMigrationRunSchema, Object.assign({}, getQuery(event), body))
   const { DB, KV } = event.context.cloudflare.env
   const db = drizzle(DB)
   const now = Math.floor(Date.now() / 1000)
@@ -148,7 +148,7 @@ export default eventHandler(async (event): Promise<LinkMigrationRunResult> => {
       const parsed = parseLegacyKvLink(value, key.name.slice(5))
       if (!parsed.success) {
         result.failed++
-        result.failedItems.push({ key: key.name, reason: parsed.error.issues.map(issue => issue.message).join('; ') })
+        result.failedItems.push({ key: key.name, reason: parsed.error.issues.slice(0, 5).map(issue => issue.message).join('; ') })
         continue
       }
 

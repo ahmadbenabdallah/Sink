@@ -28,7 +28,7 @@ export default eventHandler(async (event): Promise<ConnectorCreateResponse> => {
   assertConnectorManager(event)
   assertConnectorChangesAllowed(event)
   assertJsonBody(event)
-  const input = await readValidatedBody(event, CreateConnectorSchema.parse)
+  const input = await parseValidatedBody(event, CreateConnectorSchema)
 
   const { connector, token } = await createToken(useConnectorDatabase(event), input)
   // A connector outlives a change of the site token, so its creation is

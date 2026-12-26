@@ -27,7 +27,7 @@ export default eventHandler(async (event): Promise<ConnectorRevokeResponse> => {
   assertConnectorManager(event)
   assertConnectorChangesAllowed(event)
   assertJsonBody(event)
-  const { id } = await readValidatedBody(event, RevokeConnectorSchema.parse)
+  const { id } = await parseValidatedBody(event, RevokeConnectorSchema)
 
   const connector = await revokeToken(useConnectorDatabase(event), id)
   if (connector?.revokedAt == null)

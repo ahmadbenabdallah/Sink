@@ -242,4 +242,25 @@ describe('/api/link/import', { concurrent: false }, () => {
     expect(response.statusText).toBe('Too many links. Maximum 100 links per request.')
     expect(await response.json()).toMatchObject({ data: { code: 'too_many_links', max: 100 } })
   })
+
+  it('checks the request limit before it validates the links', async () => {
+    const links = Array.from({ length: 101 }, () => ({ url: 'not-a-url' }))
+    const response = await postJson('/api/link/import', { version: '1.0', links })
+
+    expect(response.status).toBe(400)
+    expect(response.statusText).toBe('Too many links. Maximum 100 links per request.')
+    const text = await response.text()
+    expect(text.length).toBeLessThan(2_048)
+    expect(JSON.parse(text)).toMatchObject({ data: { code: 'too_many_links', max: 100 } })
+  })
+
+  it('keeps the 400 response small when a batch within the limit fails validation', async () => {
+    const links = Array.from({ length: 50 }, () => ({ url: 'not-a-url' }))
+    const response = await postJson('/api/link/import', { version: '1.0', links })
+
+    expect(response.status).toBe(400)
+    const text = await response.text()
+    expect(text.length).toBeLessThan(2_048)
+    expect(JSON.parse(text).data.issues).toHaveLength(5)
+  })
 })

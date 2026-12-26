@@ -36,16 +36,16 @@ function parseErrorBody(data: unknown): { statusMessage?: unknown, message?: unk
 }
 
 /** The app's own reason (a zod `custom` issue such as "slug is reserved") from an h3 validation failure. */
-function validationReason(message: unknown): string | undefined {
-  if (typeof message !== 'string')
-    return undefined
-  try {
-    const issues: unknown = JSON.parse(message)
-    if (Array.isArray(issues))
-      return plainReason(issues.find(issue => issue?.code === 'custom')?.message)
+function validationReason({ message, data }: { message?: unknown, data?: unknown }): string | undefined {
+  let issues = (data as { issues?: unknown } | null | undefined)?.issues
+  // Query validation still answers with h3's default: the issues as JSON text in `message`.
+  if (!issues && typeof message === 'string') {
+    try {
+      issues = JSON.parse(message)
+    }
+    catch {}
   }
-  catch {}
-  return undefined
+  return Array.isArray(issues) ? plainReason(issues.find(issue => issue?.code === 'custom')?.message) : undefined
 }
 
 /** The server's error code (`createError({ data: { code, ...params } })`) and its interpolation values. */
@@ -92,6 +92,6 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   const { data, statusMessage } = error as { data?: unknown, statusMessage?: unknown }
   const body = parseErrorBody(data)
   if (body.statusMessage === 'Validation Error')
-    return validationReason(body.message) ?? fallback
+    return validationReason(body) ?? fallback
   return plainReason(body.statusMessage) ?? plainReason(body.message) ?? plainReason(statusMessage) ?? fallback
 }
