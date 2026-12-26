@@ -7,7 +7,7 @@ export const FilterQuerySchema = z.object({
   id: z.string().optional().describe('Link ID (the `id` of a link, not its slug).'),
   startAt: z.coerce.number().int().safe().optional().describe('Start of the window, unix seconds. When startAt and endAt are both omitted there is no time bound and all retained data is included.'),
   endAt: z.coerce.number().int().safe().optional().describe('End of the window, unix seconds.'),
-  url: z.string().optional().describe('Target URL of the link.'),
+  url: z.string().optional().describe('Target URL of the link, one value exactly as stored.'),
   slug: z.string().optional().describe('Link slug.'),
   referer: z.string().optional().describe('Referring hostname.'),
   country: z.string().optional().describe('Visitor country code.'),
@@ -18,7 +18,7 @@ export const FilterQuerySchema = z.object({
   os: z.string().optional().describe('Operating system.'),
   browser: z.string().optional().describe('Browser name.'),
   browserType: z.string().optional().describe('Browser category.'),
-  device: z.string().optional().describe('Device model.'),
+  device: z.string().optional().describe('Device model, one value exactly as stored and as the metrics query returns it, for example "iPhone14,3".'),
   deviceType: z.string().optional().describe('Device category.'),
 })
 
