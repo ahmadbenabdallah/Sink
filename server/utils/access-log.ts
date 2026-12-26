@@ -138,7 +138,7 @@ function stripQuotes(value?: string): string | undefined {
 
 /** A UTM label is visitor-chosen text: the first occurrence, reduced to what `UtmValueSchema` accepts. */
 function normalizeUtm(value: string | string[] | undefined): string {
-  return [value ?? ''].flat()[0]!.replace(/[\p{Cc}'\\]/gu, '').trim().slice(0, UTM_MAX_LENGTH).toWellFormed().trimEnd()
+  return ((Array.isArray(value) ? value[0] : value) ?? '').replace(/[\p{Cc}'\\]/gu, '').trim().slice(0, UTM_MAX_LENGTH).toWellFormed().trimEnd()
 }
 
 function getCountryName(country?: string): string {

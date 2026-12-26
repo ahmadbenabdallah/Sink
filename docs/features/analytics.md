@@ -45,7 +45,7 @@ On the Analysis page and on a link's page, open **UTM Source** or **UTM Campaign
 
 Sink uses the first occurrence of each parameter, removes control characters, single quotes and backslashes, trims whitespace, and keeps up to 128 UTF-16 code units per value. Matching is case-sensitive and treats commas as part of the value. A visit that goes through a password or unsafe-link page is recorded without tags.
 
-UTM data covers the last three months only, as long as Analytics Engine keeps it. It is not in the daily numbers described [below](#keeping-analytics-beyond-three-months), so a UTM list or filter over a longer range leaves the older days out, and the page says so. The R2 archive files do hold both values.
+UTM data covers the last three months only, as long as Analytics Engine keeps it. It is not in the daily numbers described [below](#keeping-analytics-beyond-three-months), so a UTM list or filter over a longer range leaves the older days out, and the page says so. The R2 archive files do hold both values. Values are stored as sent, so do not put anything that identifies a person, such as an email address or a recipient ID, in these two parameters.
 
 ## Near-realtime page
 
