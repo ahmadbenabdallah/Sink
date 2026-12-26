@@ -7,7 +7,7 @@ const summary = computed(() => summarizeHistory(Object.values(analysisStore.hist
 </script>
 
 <template>
-  <Alert v-if="summary.fromRollups || summary.missingDays || summary.recentOnly || summary.budgetReached">
+  <Alert v-if="summary.fromRollups || summary.missingDays || summary.recentOnly || summary.utmRecentOnly || summary.budgetReached">
     <Info aria-hidden="true" />
     <AlertDescription>
       <p v-if="summary.fromRollups">
@@ -18,6 +18,9 @@ const summary = computed(() => summarizeHistory(Object.values(analysisStore.hist
       </p>
       <p v-if="summary.recentOnly">
         {{ $t('dashboard.analysis.history_recent_only') }}
+      </p>
+      <p v-if="summary.utmRecentOnly">
+        {{ $t('dashboard.analysis.history_utm') }}
       </p>
       <p v-if="summary.budgetReached">
         {{ $t('dashboard.analysis.history_budget') }}

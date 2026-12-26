@@ -2,12 +2,18 @@ import type { RawBuilder } from 'kysely'
 import type { Query } from '#shared/schemas/query'
 import type { BlobsKey } from './access-log'
 import { sql } from 'kysely'
+import { isUtmField } from '../../shared/schemas/analytics'
 import { blobsMap } from './access-log'
 
 export type { Query }
 
 /** Stored values that can contain a comma ('<flag> <name>,<country name>', a target URL, 'iPhone14,3'), so never split. */
-const WHOLE_VALUE_KEYS: (keyof Query)[] = ['url', 'region', 'city', 'device']
+const WHOLE_VALUE_KEYS: (keyof Query)[] = ['url', 'region', 'city', 'device', 'utm_source', 'utm_campaign']
+
+/** Whether a query value filters. An empty string does so only for a UTM label, where it selects untagged visits. */
+export function isActiveFilter(key: string, value: unknown): value is string {
+  return typeof value === 'string' && (value !== '' || isUtmField(key))
+}
 
 /** Analytics Engine queries never carry control characters. */
 export function hasControlCharacter(value: string): boolean {
@@ -44,7 +50,7 @@ export function buildAnalyticsFilter(query: Query): RawBuilder<boolean> | undefi
   for (const blobKey of blobKeys) {
     const queryKey = blobsMap[blobKey] as keyof Query
     const value = query[queryKey]
-    if (typeof value === 'string' && value) {
+    if (isActiveFilter(queryKey, value)) {
       const values = queryValues(value)
       filters.push(inFilter(blobKey, WHOLE_VALUE_KEYS.includes(queryKey) ? [value] : values)!)
     }

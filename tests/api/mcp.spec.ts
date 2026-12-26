@@ -647,6 +647,8 @@ describe('/api/mcp tool input contracts', () => {
     ['a heatmap window that ends before it starts', 'get_analytics_heatmap', { startAt: 9, endAt: 1 }, 'startAt'],
     ['the raw user agent as a metric', 'get_analytics_metrics', { type: 'ua' }, 'type'],
     ['the visitor IP as a metric', 'get_analytics_metrics', { type: 'ip' }, 'type'],
+    ['the UTM source as a metric', 'get_analytics_metrics', { type: 'utm_source' }, 'type'],
+    ['the UTM campaign as a metric', 'get_analytics_metrics', { type: 'utm_campaign' }, 'type'],
     ['the device model as a metric', 'get_analytics_metrics', { type: 'device' }, 'type'],
   ] as const)('rejects %s', async (_label, tool, args, field) => {
     const { response, payload } = await callTool(tool, args)

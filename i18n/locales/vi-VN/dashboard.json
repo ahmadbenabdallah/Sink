@@ -48,6 +48,7 @@
       "history_daily": "Các ngày cũ hơn 3 tháng lấy từ tổng theo ngày, tính theo ngày UTC. Khách truy cập và nguồn giới thiệu của những ngày đó là ước tính.",
       "history_missing": "Số ngày cũ không có dữ liệu: {count}.",
       "history_recent_only": "Xu hướng theo tuần chỉ bao gồm 3 tháng gần nhất.",
+      "history_utm": "Dữ liệu UTM chỉ bao gồm 3 tháng gần nhất.",
       "history_budget": "Các ngày cũ sẽ có lại vào ngày mai: đã đạt giới hạn đọc của hôm nay."
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "Vùng",
       "city": "Thành phố",
       "referer": "Nguồn giới thiệu",
+      "utm_source": "Nguồn UTM",
+      "utm_campaign": "Chiến dịch UTM",
       "slug": "Slug",
       "language": "Ngôn ngữ",
       "timezone": "Múi giờ",

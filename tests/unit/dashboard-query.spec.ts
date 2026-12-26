@@ -121,6 +121,22 @@ describe('analysis dashboard query', () => {
     state.slugs = ['alpha']
     expect(serializeAnalysisQuery(state, { slug: 'detail', allowSlugs: false })).toEqual({ slug: 'detail' })
   })
+
+  it.each(['xhs', 'posters,print', '', '小红书', ' News Letter '])('preserves exact UTM labels across overview and detail URLs: %j', (source) => {
+    for (const allowSlugs of [true, false]) {
+      const query = serializeAnalysisQuery(parseAnalysisQuery({ utm_source: source, utm_campaign: 'Open Day' }, allowSlugs), { allowSlugs })
+      expect(query).toEqual({ utm_source: source, utm_campaign: 'Open Day' })
+      expect(parseAnalysisQuery(query, allowSlugs)).toMatchObject({ utm_source: source, utm_campaign: 'Open Day' })
+    }
+  })
+
+  it.each(['x'.repeat(129), 'bad\nsource', 'it\'s', null])('ignores a UTM source that is never stored: %j', (source) => {
+    expect(parseAnalysisQuery({ utm_source: source })).not.toHaveProperty('utm_source')
+  })
+
+  it('uses the first of repeated UTM labels', () => {
+    expect(parseAnalysisQuery({ utm_source: ['first', 'second'] }).utm_source).toBe('first')
+  })
 })
 
 describe('realtime dashboard query', () => {

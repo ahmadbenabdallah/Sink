@@ -48,6 +48,7 @@
       "history_daily": "Tage, die älter als 3 Monate sind, stammen aus Tagessummen (UTC-Tage). Besucher und Verweise sind dafür Schätzungen.",
       "history_missing": "Ältere Tage ohne Daten: {count}.",
       "history_recent_only": "Der Wochenverlauf umfasst nur die letzten 3 Monate.",
+      "history_utm": "UTM-Daten umfassen nur die letzten 3 Monate.",
       "history_budget": "Ältere Tage sind erst morgen wieder verfügbar: Das heutige Leselimit dafür ist erreicht."
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "Region",
       "city": "Stadt",
       "referer": "Referrer",
+      "utm_source": "UTM-Quelle",
+      "utm_campaign": "UTM-Kampagne",
       "slug": "Slug",
       "language": "Sprache",
       "timezone": "Zeitzone",

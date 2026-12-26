@@ -48,6 +48,7 @@
       "history_daily": "Days older than 3 months come from daily totals, by UTC day. Visitors and referers for them are estimates.",
       "history_missing": "Older days without data: {count}.",
       "history_recent_only": "The weekly trend covers the last 3 months only.",
+      "history_utm": "UTM data covers the last 3 months only.",
       "history_budget": "Older days are not available until tomorrow: today's read limit for them is reached."
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "Region",
       "city": "City",
       "referer": "Referer",
+      "utm_source": "UTM Source",
+      "utm_campaign": "UTM Campaign",
       "slug": "Slug",
       "language": "Language",
       "timezone": "Timezone",

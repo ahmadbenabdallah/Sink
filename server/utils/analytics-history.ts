@@ -3,6 +3,7 @@ import type { AnalyticsHistory } from '#shared/types/analytics-history'
 import type { AnalyticsAnswer } from './cloudflare'
 import { daySteps, ROLLUP_DIMENSIONS } from './analytics-export'
 import { analyticsRequestFailed } from './cloudflare'
+import { isActiveFilter } from './query-filter'
 
 /**
  * Days older than three months are read from the daily rollups in D1
@@ -72,7 +73,7 @@ export function historyPlan(query: HistoryQuery, now: number): HistoryPlan | nul
 
 /** Whether the query has a filter the daily rows cannot apply, such as a country. */
 export function needsUnavailableFilter(query: Record<string, unknown>): boolean {
-  return Object.entries(query).some(([key, value]) => !NOT_FILTERS.has(key) && !DAILY_FILTERS.has(key) && typeof value === 'string' && value !== '')
+  return Object.entries(query).some(([key, value]) => !NOT_FILTERS.has(key) && !DAILY_FILTERS.has(key) && isActiveFilter(key, value))
 }
 
 interface CounterRow { id?: unknown, visits: unknown, visitors: unknown, referers: unknown }

@@ -9,6 +9,8 @@ export function summarizeHistory(parts: (AnalyticsHistory | undefined)[]) {
     fromRollups: daily.some(part => part.daysFromRollups > 0),
     missingDays: Math.max(0, ...daily.map(part => part.missingDays)),
     recentOnly: reported.some(part => part.unavailable === 'unit'),
+    // The page's only filters and lists the daily numbers lack are the UTM ones.
+    utmRecentOnly: reported.some(part => part.unavailable === 'filter'),
     budgetReached: reported.some(part => part.unavailable === 'budget'),
   }
 }
