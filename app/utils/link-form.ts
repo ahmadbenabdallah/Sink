@@ -94,6 +94,16 @@ export function createLinkFormInitialValues(link: Partial<DashboardLink>): Dashb
   }
 }
 
+/** The mask is never editable text, so typing cannot mix with it; the editor shows it as the placeholder. */
+export function getLinkPasswordInputValue(password: string): string {
+  return isMaskedLinkPassword(password) ? '' : password
+}
+
+/** Typing nothing keeps a stored password: the server trims, so blank text would silently clear it. */
+export function resolveLinkPasswordInput(input: string, storedPassword: string): string {
+  return isMaskedLinkPassword(storedPassword) && !input.trim() ? storedPassword : input
+}
+
 export function normalizeLinkFormSubmitPayload(value: DashboardLinkFormData, isEdit: boolean) {
   const geo: Record<string, string> = {}
   value.geo?.forEach((route) => {

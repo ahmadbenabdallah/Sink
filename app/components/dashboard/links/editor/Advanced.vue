@@ -62,11 +62,7 @@ function getGeoRows(field: AnyFieldApi) {
   }))
 }
 
-function formatPasswordDisplay(password: string) {
-  return isMaskedLinkPassword(password)
-    ? password.replace(LINK_PASSWORD_MASK_PREFIX, '')
-    : password
-}
+const storedPassword = props.form.getFieldValue('password')
 
 const aiOgPending = ref(false)
 async function aiOg() {
@@ -218,7 +214,7 @@ async function aiOg() {
             :validators="{ onBlur: textValidators.password, onSubmit: textValidators.password }"
           >
             <Field :data-invalid="isInvalid(field)">
-              <FieldLabel :for="`${idPrefix}-${field.name}`">
+              <FieldLabel :id="`${idPrefix}-password-label`" :for="`${idPrefix}-${field.name}`">
                 {{ $t('links.form.password_label') }}
               </FieldLabel>
               <FieldDescription>
@@ -227,16 +223,29 @@ async function aiOg() {
               <Input
                 :id="`${idPrefix}-${field.name}`"
                 :name="field.name"
-                :model-value="formatPasswordDisplay(field.state.value)"
-                :placeholder="$t('links.form.password_placeholder')"
-                :type="isMaskedLinkPassword(field.state.value) ? 'text' : 'password'"
+                :model-value="getLinkPasswordInputValue(field.state.value)"
+                :placeholder="isMaskedLinkPassword(field.state.value)
+                  ? field.state.value.replace(LINK_PASSWORD_MASK_PREFIX, '')
+                  : $t('links.form.password_placeholder')"
+                type="password"
                 :aria-invalid="getAriaInvalid(field)"
                 autocomplete="new-password"
                 data-1p-ignore
                 data-lpignore="true"
                 @blur="field.handleBlur"
-                @input="field.handleChange(($event.target as HTMLInputElement).value)"
+                @input="field.handleChange(resolveLinkPasswordInput(($event.target as HTMLInputElement).value, storedPassword))"
               />
+              <Button
+                v-if="isMaskedLinkPassword(field.state.value)"
+                :id="`${idPrefix}-password-clear`"
+                type="button"
+                variant="ghost"
+                size="sm"
+                :aria-labelledby="`${idPrefix}-password-clear ${idPrefix}-password-label`"
+                @click="field.handleChange('')"
+              >
+                {{ $t('links.form.utm_clear') }}
+              </Button>
               <FieldError
                 v-if="isInvalid(field)"
                 :errors="formatErrors(field.state.meta.errors)"
