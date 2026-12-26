@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import type { EditLink, Link } from '#shared/schemas/link'
 import { isWebUrl } from '#shared/utils/web-url'
+import { levelAllows } from '../services/mcp/levels'
 
 const editableOptionalLinkFields = [
   'comment',
@@ -54,7 +55,15 @@ async function detectUnsafeLink(event: H3Event, link: Pick<Link, 'url' | 'unsafe
     link.unsafe = true
 }
 
+/** Only MCP requests carry a caller; every other route is the owner's. */
+function assertProxyPermission(event: H3Event, link: Pick<Link, 'proxy'>): void {
+  const caller = event.context.mcpCaller
+  if (link.proxy && caller && !levelAllows(caller.level, 'full'))
+    throw createError({ status: 403, statusText: 'Only a full-level connector can configure reverse proxy links' })
+}
+
 async function prepareIncomingLink(event: H3Event, link: Link): Promise<void> {
+  assertProxyPermission(event, link)
   link.slug = normalizeSlug(event, link.slug)
   await detectUnsafeLink(event, link)
 }
