@@ -78,7 +78,7 @@ interface CounterRow { id?: unknown, visits: unknown, visitors: unknown, referer
 interface ViewRow { time: unknown, visits: unknown, visitors: unknown }
 interface MetricRow { name: unknown, count: unknown }
 
-/** Visits add exactly; visitors and referers become sums of daily values, an estimate. */
+/** Visits add exactly. A visitor or referer in both parts counts twice: each part holds only a distinct count. */
 export function mergeCounters(recent: CounterRow[], old: CounterRow[], byId: boolean) {
   const totals = new Map<string, { visits: number, visitors: number, referers: number }>()
   for (const row of [...recent, ...old]) {
@@ -160,10 +160,17 @@ async function finishedDays(env: Cloudflare.Env, meter: ReadMeter, days: string[
   return rows.map(row => row.day)
 }
 
+/**
+ * Referers are counted once over all the days, from the stored values. The
+ * visitors' addresses are not stored, so visitors stay a sum per link and day,
+ * higher than the real number.
+ */
 function oldCounters(env: Cloudflare.Env, meter: ReadMeter, days: string[], query: Record<string, unknown>) {
   const byId = filterValues(query.id).length > 0
   const { where, params } = oldWhere('d', days, query)
-  const rows = all<CounterRow>(env, meter, `SELECT ${byId ? 'd.link_id AS id, ' : ''}SUM(d.visits) AS visits, SUM(d.visitors) AS visitors, SUM(d.referers) AS referers FROM analytics_daily d WHERE ${where}${byId ? ' GROUP BY d.link_id' : ''}`, params)
+  const breakdown = oldWhere('b', days, query)
+  const referers = `(SELECT COUNT(DISTINCT b.value) FROM analytics_daily_breakdown b WHERE b.dimension = 'referer' AND ${breakdown.where}${byId ? ' AND b.link_id = d.link_id' : ''})`
+  const rows = all<CounterRow>(env, meter, `SELECT ${byId ? 'd.link_id AS id, ' : ''}SUM(d.visits) AS visits, SUM(d.visitors) AS visitors, ${referers} AS referers FROM analytics_daily d WHERE ${where}${byId ? ' GROUP BY d.link_id' : ''}`, [...breakdown.params, ...params])
   // Without GROUP BY, SUM over no rows is one row of nulls.
   return rows.then(result => result.filter(row => row.visits !== null))
 }
