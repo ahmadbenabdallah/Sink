@@ -15,7 +15,8 @@ import { analyticsRequestFailed } from './cloudflare'
  * and once the old-day reads have read 2,000,000 rows today (D1's own
  * `rows_read`, kept in `analytics_export_budget`), old days are not read until
  * the next UTC day. Visitors can flood the breakdowns with distinct values, so
- * the rows read follow the data stored, not the range.
+ * the rows read follow the data stored, not the range. The counters read the
+ * referer rows too, to count each referer once.
  * ponytail: the budget is checked before each request and counted after it,
  * and a page load sends about 15 requests at once, so one page load (more
  * with several tabs) can go over it by what it reads. 2,000,000 leaves about
