@@ -437,6 +437,8 @@ describe('/', () => {
 
     expect(response.headers.get('content-security-policy')).toBe('script-src https://upstream.example, sandbox')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    // A copy the browser cached for a page or a fetch must not be reused as a worker script.
+    expect(response.headers.get('vary')).toContain('Service-Worker, Sec-Fetch-Dest')
     expect(response.headers.get('set-cookie')).toBeNull()
     expect(response.headers.get('service-worker-allowed')).toBeNull()
     expect(response.headers.get('clear-site-data')).toBeNull()

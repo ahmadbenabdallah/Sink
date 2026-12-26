@@ -86,6 +86,8 @@ function buildUpstreamResponse(upstream: Response, privateCache: boolean): Respo
     headers.set('Cache-Control', 'private, no-store')
   // Appended, not set: the upstream CSP stays, and a bare sandbox is the strictest however browsers combine the two.
   headers.append('Content-Security-Policy', 'sandbox')
+  // Otherwise a copy the browser cached for a page or a fetch could be reused as a worker script, skipping the worker refusal.
+  headers.append('Vary', 'Service-Worker, Sec-Fetch-Dest')
   headers.set('X-Content-Type-Options', 'nosniff')
   return new Response(upstream.body, {
     status: upstream.status,
