@@ -129,11 +129,15 @@ describe('link form submit payload', () => {
     const masked = `${LINK_PASSWORD_MASK_PREFIX}•••ret`
 
     /** Runs each edit on the text the input shows, as the editor does, and returns the submitted password. */
-    function submitAfter(stored: string, isEdit: boolean, ...edits: ((shown: string) => string)[]) {
-      const password = edits.reduce(
-        (value, edit) => resolveLinkPasswordInput(edit(getLinkPasswordInputValue(value)), stored),
-        stored,
-      )
+    function submitAfter(stored: string, isEdit: boolean, ...edits: ('remove' | ((shown: string) => string))[]) {
+      let password = stored
+      for (const edit of edits) {
+        // The editor's remove button also forgets the stored mask.
+        if (edit === 'remove')
+          password = stored = ''
+        else
+          password = resolveLinkPasswordInput(edit(getLinkPasswordInputValue(password)), stored)
+      }
       return normalizeLinkFormSubmitPayload(formValues({ password }), isEdit).password
     }
 
@@ -151,6 +155,12 @@ describe('link form submit payload', () => {
 
     it('keeps the stored password when only spaces are typed, which the server would trim to a clear', () => {
       expect(submitAfter(masked, true, () => '  ')).toBeUndefined()
+    })
+
+    it('keeps the password removed when text is typed and deleted after the remove button', () => {
+      expect(submitAfter(masked, true, 'remove')).toBe('')
+      expect(submitAfter(masked, true, 'remove', shown => `${shown}x`, shown => shown.slice(0, -1))).toBe('')
+      expect(submitAfter(masked, true, 'remove', () => 'new')).toBe('new')
     })
 
     it('leaves typing on a link without a password unchanged', () => {

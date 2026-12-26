@@ -84,6 +84,7 @@
       "password_label": "密碼保護",
       "password_description": "存取此短連結時需要輸入密碼。",
       "password_placeholder": "留空則不啟用",
+      "clear_password": "清除密碼",
       "og_settings": "OpenGraph 設置",
       "og_title": "標題",
       "og_title_placeholder": "留空則使用 URL 域名",

@@ -46,6 +46,14 @@ const PROXY_SKIPPED_RESPONSE_HEADERS = new Set([
   'upgrade',
 ])
 
+const WORKER_FETCH_DESTINATIONS = ['serviceworker', 'sharedworker', 'worker']
+
+// A proxied script is same-origin, so it must never start a worker here, least of all a service worker with scope `/`.
+function isWorkerScriptRequest(event: H3Event): boolean {
+  return getHeader(event, 'service-worker') === 'script'
+    || WORKER_FETCH_DESTINATIONS.includes(getHeader(event, 'sec-fetch-dest') ?? '')
+}
+
 export interface LinkProxyOptions {
   // Requested after the password/unsafe gate consumed the form body: the
   // upstream fetch must run as a bodyless GET so the password never leaks.
@@ -78,6 +86,8 @@ function buildUpstreamResponse(upstream: Response, privateCache: boolean): Respo
     headers.set('Cache-Control', 'private, no-store')
   // Appended, not set: the upstream CSP stays, and a bare sandbox is the strictest however browsers combine the two.
   headers.append('Content-Security-Policy', 'sandbox')
+  // Otherwise a copy the browser cached for a page or a fetch could be reused as a worker script, skipping the worker refusal.
+  headers.append('Vary', 'Service-Worker, Sec-Fetch-Dest')
   headers.set('X-Content-Type-Options', 'nosniff')
   return new Response(upstream.body, {
     status: upstream.status,
@@ -89,6 +99,8 @@ function buildUpstreamResponse(upstream: Response, privateCache: boolean): Respo
 export async function proxyLinkRequest(event: H3Event, targetUrl: string, options: LinkProxyOptions = {}): Promise<Response> {
   if (!isPublicHttpUrl(targetUrl))
     throw createError({ status: 403, statusText: 'Proxy target is not allowed' })
+  if (isWorkerScriptRequest(event))
+    throw createError({ status: 403, statusText: 'Proxied links cannot be loaded as a worker script' })
 
   const method = options.method ?? event.method
   // The timeout only bounds waiting for response headers; a signal that stays

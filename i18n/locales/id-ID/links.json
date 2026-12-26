@@ -84,6 +84,7 @@
       "password_label": "Proteksi Kata Sandi",
       "password_description": "Wajibkan kata sandi untuk mengakses tautan pendek ini.",
       "password_placeholder": "Kosongkan untuk menonaktifkan",
+      "clear_password": "Hapus kata sandi",
       "og_settings": "Pengaturan OpenGraph",
       "og_title": "Judul",
       "og_title_placeholder": "Kosongkan untuk menggunakan nama host URL",

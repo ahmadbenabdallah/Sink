@@ -1,5 +1,6 @@
 import type { Link } from '#shared/types/link'
 import { parsePath, withQuery } from 'ufo'
+import { isFlagOn } from '#shared/utils/runtime-flag'
 import { isWebUrl } from '#shared/utils/web-url'
 import { proxyLinkRequest } from '../services/link-proxy'
 
@@ -108,7 +109,7 @@ export default eventHandler(async (event) => {
       // Reverse proxying is opt-in per link AND requires the instance flag
       // (NUXT_PUBLIC_LINK_PROXY_ENABLED). With the flag off, stored proxy links
       // keep their data and degrade to plain redirects.
-      const isProxyLink = !!link.proxy && linkProxyEnabled
+      const isProxyLink = !!link.proxy && isFlagOn(linkProxyEnabled)
 
       // Header credentials come first so authenticated clients can stream
       // JSON/binary bodies straight through: x-link-password authenticates and

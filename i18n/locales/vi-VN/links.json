@@ -84,6 +84,7 @@
       "password_label": "Bảo vệ bằng mật khẩu",
       "password_description": "Yêu cầu mật khẩu để truy cập liên kết rút gọn này.",
       "password_placeholder": "Để trống để tắt",
+      "clear_password": "Xóa mật khẩu",
       "og_settings": "Cài đặt OpenGraph",
       "og_title": "Tiêu đề",
       "og_title_placeholder": "Để trống sẽ sử dụng tên miền URL",
