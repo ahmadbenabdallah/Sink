@@ -6,7 +6,7 @@ import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, 
 import { drizzle } from 'drizzle-orm/d1'
 import { createError } from 'h3'
 import { parseURL, stringifyParsedURL } from 'ufo'
-import { deletedLinkIds, links, linkTags, linkTombstones, tags } from '../../database/schema'
+import { deletedLinkIds, linkMigrationRuns, links, linkTags, linkTombstones, tags } from '../../database/schema'
 import { getExpiration } from '../../utils/time'
 
 const D1_CURSOR_PREFIX = 'd1:v1:'
@@ -167,8 +167,13 @@ export function buildD1LinkValues(event: H3Event, link: Link, effectiveExpiresAt
   }
 }
 
-export async function d1GetActiveLink(event: H3Event, slug: string): Promise<{ link: Link, effectiveExpiresAt: number | null } | null> {
-  const rows = await getDatabase(event).select().from(links).where(and(eq(links.slug, slug), activeCondition())).limit(1)
+export async function d1GetActiveLink(event: H3Event, slug: string, { requireCompletedMigration = false } = {}): Promise<{ link: Link, effectiveExpiresAt: number | null } | null> {
+  const db = getDatabase(event)
+  // The redirect asks for the migration state and the link in one statement.
+  const migrated = requireCompletedMigration
+    ? exists(db.select({ id: linkMigrationRuns.id }).from(linkMigrationRuns).where(eq(linkMigrationRuns.status, 'completed')))
+    : undefined
+  const rows = await db.select().from(links).where(and(eq(links.slug, slug), activeCondition(), migrated)).limit(1)
   const row = rows[0]
   if (!row)
     return null

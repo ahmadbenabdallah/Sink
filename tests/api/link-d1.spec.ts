@@ -3,7 +3,7 @@ import type { Link } from '../../shared/schemas/link'
 import type { LinkMigrationRunResult, LinkMigrationStatus } from '../../shared/schemas/link-migration'
 import { env } from 'cloudflare:workers'
 import { count, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { linkMigrationRuns, links, linkTags, linkTombstones, tags } from '../../server/database/schema'
 import { LINK_PASSWORD_HASH_PREFIX } from '../../shared/utils/link-password'
 import { clearLinkMigrationState, db, deleteStoredLinks, fetch, fetchWithAuth, getD1Link, getStoredLink, postJson, putJson, setLinkStoreD1Mode } from '../utils'
@@ -312,7 +312,9 @@ describe('d1 link integration', () => {
     const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
     expect(redirect.status).toBe(301)
     expect(redirect.headers.get('Location')).toBe(link.url)
-    expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: link.url })
+    await vi.waitFor(async () => {
+      expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: link.url })
+    })
   })
 
   it('writes legacy KV links to D1 only through explicit migration', async () => {
@@ -875,16 +877,99 @@ describe('d1 link integration', () => {
     await env.KV.delete(`link:${active.slug}`)
     const redirect = await fetch(`/${active.slug}`, { redirect: 'manual' })
     expect(redirect.status).toBeGreaterThanOrEqual(300)
-    const cached = await getStoredLink(active.slug)
-    expect(cached).toMatchObject(active)
-    expect(cached).not.toHaveProperty('normalizedUrl')
-    expect(cached).not.toHaveProperty('effectiveExpiresAt')
+    await vi.waitFor(async () => {
+      const cached = await getStoredLink(active.slug)
+      expect(cached).toMatchObject(active)
+      expect(cached).not.toHaveProperty('normalizedUrl')
+      expect(cached).not.toHaveProperty('effectiveExpiresAt')
+    })
 
     const expired = makeLink()
     await insertD1Link(expired, Math.floor(Date.now() / 1000) - 1)
     await env.KV.delete(`link:${expired.slug}`)
     expect((await fetch(`/${expired.slug}`, { redirect: 'manual' })).status).toBe(404)
     expect(await getStoredLink(expired.slug)).toBeNull()
+  })
+
+  it('answers a D1 redirect miss without waiting for the cache to be filled', async () => {
+    const link = makeLink()
+    await insertD1Link(link)
+    await env.KV.delete(`link:${link.slug}`)
+
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const realPut = env.KV.put.bind(env.KV)
+    const put = vi.spyOn(env.KV, 'put').mockImplementation(async (...args: Parameters<KVNamespace['put']>) => {
+      await held
+      return await realPut(...args)
+    })
+    try {
+      const answer = await Promise.race([
+        fetch(`/${link.slug}`, { redirect: 'manual' }),
+        new Promise<'waited for the cache'>(resolve => setTimeout(resolve, 2000, 'waited for the cache')),
+      ])
+      expect(answer).toBeInstanceOf(Response)
+      expect((answer as Response).headers.get('Location')).toBe(link.url)
+      expect(put).toHaveBeenCalledOnce()
+      expect(await getStoredLink(link.slug)).toBeNull()
+    }
+    finally {
+      release()
+      put.mockRestore()
+    }
+    await vi.waitFor(async () => {
+      expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: link.url })
+    })
+  })
+
+  it('reads the migration state and the link in one D1 statement on a redirect miss', async () => {
+    const link = makeLink()
+    await insertD1Link(link)
+    await env.KV.delete(`link:${link.slug}`)
+
+    const prepare = vi.spyOn(env.DB, 'prepare')
+    let statements: string[]
+    try {
+      expect((await fetch(`/${link.slug}`, { redirect: 'manual' })).status).toBe(301)
+      statements = prepare.mock.calls.map(([statement]) => statement).filter(statement => statement.includes('link_migration_runs'))
+    }
+    finally {
+      prepare.mockRestore()
+    }
+    expect(statements).toHaveLength(1)
+    expect(statements[0]).toContain('from "links"')
+  })
+
+  it('still redirects when the check after filling the cache fails, and removes the unchecked entry', async () => {
+    const link = makeLink()
+    await insertD1Link(link)
+    await env.KV.delete(`link:${link.slug}`)
+
+    const realPrepare = env.DB.prepare.bind(env.DB)
+    // Only the check that the cached copy is still the stored version compares `updated_at`.
+    const prepare = vi.spyOn(env.DB, 'prepare').mockImplementation((statement) => {
+      if (statement.includes('"links"."updated_at" = ?'))
+        throw new Error('D1 is away')
+      return realPrepare(statement)
+    })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
+      expect(redirect.status).toBe(301)
+      expect(redirect.headers.get('Location')).toBe(link.url)
+      await vi.waitFor(() => {
+        expect(errors).toHaveBeenCalledWith({ event: 'link_cache.operation.failed', operation: 'read-through', slug: link.slug, error: 'D1 is away' })
+      })
+      await vi.waitFor(async () => {
+        expect(await getStoredLink(link.slug)).toBeNull()
+      })
+    }
+    finally {
+      prepare.mockRestore()
+      errors.mockRestore()
+    }
   })
 
   it('binds a continuation cursor to the original force mode even after a completed run appears', async () => {
