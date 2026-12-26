@@ -130,6 +130,15 @@ export function truncateUtf8(value: string, maxBytes: number): string {
   return new TextDecoder().decode(encoded.subarray(0, end))
 }
 
+/**
+ * Removes `'` and `\`, where the rollup cuts its resume key (`resumeBound`):
+ * 500 values starting with one would stall that day's breakdown. Only for the
+ * rollup dimensions copied from a header; browser and OS names cannot hold them.
+ */
+function stripQuotes(value?: string): string | undefined {
+  return value?.replace(/['\\]/g, '')
+}
+
 function getCountryName(country?: string): string {
   try {
     return new Intl.DisplayNames(['en'], { type: 'region' }).of(country || 'WD') || 'Worldwide'
@@ -179,16 +188,16 @@ export function collectAccessLog(event: H3Event): AccessLogResult | undefined {
     slug: link.slug,
     ua: truncateUtf8(userAgent, MAX_USER_AGENT_BYTES),
     ip,
-    referer,
+    referer: stripQuotes(referer),
     country: cf?.country,
     region: `${getFlag(cf?.country)} ${[cf?.region, countryName].filter(Boolean).join(',')}`,
     city: `${getFlag(cf?.country)} ${[cf?.city, countryName].filter(Boolean).join(',')}`,
     timezone: cf?.timezone,
-    language,
+    language: stripQuotes(language),
     os: uaInfo?.os?.name,
     browser: uaInfo?.browser?.name,
     browserType: uaInfo?.browser?.type,
-    device: uaInfo?.device?.model,
+    device: stripQuotes(uaInfo?.device?.model),
     deviceType: uaInfo?.device?.type,
     COLO: cf?.colo,
 

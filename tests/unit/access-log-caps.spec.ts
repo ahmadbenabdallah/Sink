@@ -74,6 +74,32 @@ describe('collectAccessLog referer and language', () => {
   })
 })
 
+// The daily rollup cuts its resume key at these characters, so 500 values that start with one stall it.
+describe('collectAccessLog quotes and backslashes', () => {
+  const android = (model: string) => `Mozilla/5.0 (Linux; Android 13; ${model} Build/T) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36`
+
+  it.each(['\'', '\\'])('removes %s from the header values the rollup pages by', (character) => {
+    const { logs } = collectAccessLog(clickEvent(android(`${character}Pixel${character} 7`), {
+      'referer': 'https://\'news\'.example.com/a',
+      'accept-language': `${character}fr${character}-CA,fr;q=0.9`,
+    }))!
+
+    expect(logs).toMatchObject({ referer: 'news.example.com', language: 'fr-CA', device: 'Pixel 7' })
+  })
+
+  it('keeps the apostrophe of a city or region from Cloudflare, and the raw user agent', () => {
+    const ua = android('\'Pixel 7')
+    const event = clickEvent(ua)
+    Object.assign(event.context.cloudflare.request.cf!, { country: 'IL', city: 'Ra\'anana', region: 'Ha\'Merkaz' })
+
+    const { logs } = collectAccessLog(event)!
+
+    expect(logs.city).toContain('Ra\'anana')
+    expect(logs.region).toContain('Ha\'Merkaz')
+    expect(logs.ua).toBe(ua)
+  })
+})
+
 describe('truncateUtf8', () => {
   it('returns a value within the limit unchanged', () => {
     expect(truncateUtf8('abc', 3)).toBe('abc')
