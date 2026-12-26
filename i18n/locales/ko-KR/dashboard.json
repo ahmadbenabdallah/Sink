@@ -1,6 +1,7 @@
 {
   "dashboard": {
     "title": "대시보드",
+    "unreachable": "대시보드에 연결할 수 없습니다.",
     "visits": "방문",
     "views": "조회수",
     "visitors": "방문자",

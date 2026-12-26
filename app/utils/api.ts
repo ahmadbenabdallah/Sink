@@ -24,7 +24,8 @@ export async function useAPI(api: string, options?: APIOptions): Promise<unknown
   catch (error: unknown) {
     if (getHttpErrorStatus(error) === 401) {
       removeAuthToken()
-      if (import.meta.client && window.location.pathname !== '/dashboard/login')
+      // The auth middleware redirects a rejected verify itself.
+      if (import.meta.client && api !== '/api/verify' && window.location.pathname !== '/dashboard/login')
         window.location.assign('/dashboard/login')
     }
     throw error

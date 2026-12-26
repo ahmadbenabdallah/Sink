@@ -1,6 +1,6 @@
 import type { VerifyResponse } from '@/types'
 
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
   if (import.meta.server)
     return
 
@@ -16,9 +16,20 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (to.path === '/dashboard/login')
       return navigateTo('/dashboard')
   }
-  catch {
-    clearAuthSession()
-    if (to.path !== '/dashboard/login')
-      return abortNavigation()
+  catch (error) {
+    const unauthorized = getHttpErrorStatus(error) === 401
+    if (unauthorized)
+      clearAuthSession()
+    if (to.path === '/dashboard/login')
+      return
+    if (unauthorized)
+      return navigateTo('/dashboard/login')
+
+    return createError({
+      statusCode: 503,
+      // Nuxt shows any error on the first load; later, only a fatal one replaces the page (or login form) in use.
+      fatal: to.path !== from.path && from.path !== '/dashboard/login',
+      data: { messageKey: 'dashboard.unreachable' },
+    })
   }
 })
