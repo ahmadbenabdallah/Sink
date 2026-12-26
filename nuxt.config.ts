@@ -108,13 +108,10 @@ export default defineNuxtConfig({
         description: 'A Simple / Speedy / Secure Link Shortener with Analytics, 100% run on Cloudflare.\n\n[Return to this Sink instance](/) · [Read the documentation](https://docs.sink.cool)',
       },
       route: '/_docs/openapi.json',
+      // Nitro's UI pages load unpinned CDN scripts on the dashboard's origin, and it has no option to pin them.
       ui: {
-        scalar: {
-          route: '/_docs/scalar',
-        },
-        swagger: {
-          route: '/_docs/swagger',
-        },
+        scalar: false,
+        swagger: false,
       },
     },
   },

@@ -8,6 +8,7 @@ import { today } from '@internationalized/date'
 import { CalendarIcon, Plus, Sparkles, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { isMaskedLinkPassword, LINK_PASSWORD_MASK_PREFIX } from '#shared/utils/link-password'
+import { isFlagOn } from '#shared/utils/runtime-flag'
 import { cn } from '@/lib/utils'
 
 const props = defineProps<{
@@ -32,8 +33,7 @@ const { t, locale } = useI18n()
 
 type GeoRoute = DashboardLinkFormData['geo'][number]
 
-// Runtime env parsing turns NUXT_PUBLIC_LINK_PROXY_ENABLED into a boolean.
-const linkProxyEnabled = !!useRuntimeConfig().public.linkProxyEnabled
+const linkProxyEnabled = isFlagOn(useRuntimeConfig().public.linkProxyEnabled)
 
 // Proxy and cloaking are exclusive delivery modes; enabling one turns the other off.
 // A hidden proxy switch keeps its stored value instead of being cleared by cloaking.

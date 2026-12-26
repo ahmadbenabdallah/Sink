@@ -5,15 +5,11 @@ description: Sink 的 OpenAPI 文档、身份认证、CORS 与端点索引。
 
 # REST API 参考
 
-## 交互式文档
+## OpenAPI 文档
 
-每个 Sink 实例都会发布 API 文档：
+每个 Sink 实例都会在 `https://your-domain/_docs/openapi.json` 发布机器可读的 OpenAPI 文档，可导入你的 API 客户端或 OpenAPI 查看器。
 
-- `https://your-domain/_docs/openapi.json` — 机器可读的 OpenAPI
-- `https://your-domain/_docs/scalar` — 更友好的界面
-- `https://your-domain/_docs/swagger` — 经典 Swagger 界面
-
-请用你自己的域名。公开演示：[https://sink.cool/_docs/scalar](https://sink.cool/_docs/scalar)。
+实例本身不提供 Scalar 或 Swagger 页面：这些页面会在管理后台的同一源下运行第三方脚本。如需在界面中浏览 API，请使用公开演示：[https://sink.cool/_docs/scalar](https://sink.cool/_docs/scalar)。
 
 ## 身份认证
 
@@ -44,7 +40,7 @@ Authorization: Bearer YOUR_SITE_TOKEN
 
 ## 端点分组
 
-完整请求/响应请看 OpenAPI 界面。
+完整请求/响应请看 OpenAPI 文档。
 
 | 分组       | 路由                                                                                            |
 | ---------- | ----------------------------------------------------------------------------------------------- |
