@@ -9,6 +9,7 @@ const { useAPIMock } = vi.hoisted(() => ({
 
 vi.mock('#imports', () => ({ defineStore, useNuxtApp: () => ({ $i18n: { t: (key: string) => key } }) }))
 vi.mock('@/utils/api', () => ({ useAPI: useAPIMock }))
+vi.mock('#shared/utils/link-search', async () => import('../../shared/utils/link-search'))
 vi.mock('@/utils/http-error', async () => import('../../app/utils/http-error'))
 
 describe('dashboard links search store', () => {
@@ -22,6 +23,12 @@ describe('dashboard links search store', () => {
     linksStore.tag = undefined
     useAPIMock.mockClear()
     vi.stubGlobal('useDashboardLinksStore', () => linksStore)
+    vi.stubGlobal('useRequestURL', () => new URL('https://example.com/dashboard/links'))
+    vi.stubGlobal('useRuntimeConfig', () => ({ public: { siteUrl: 'https://go.example.com' } }))
+    vi.stubGlobal('useAppConfig', () => ({
+      slugRegex: /^[a-z0-9]+(?:-[a-z0-9]+)*$/i,
+      reserveSlug: ['dashboard'],
+    }))
   })
 
   afterEach(() => {
@@ -108,5 +115,58 @@ describe('dashboard links search store', () => {
     store.invalidateSearch()
     expect(store.requestStatus).toBe('idle')
     expect(store.error).toBeNull()
+  })
+
+  it('resolves pasted own short links, long slugs and long URLs to exact queries', async () => {
+    const store = useDashboardLinksSearchStore()
+    const searched = async (query: string) => {
+      await store.searchLinks(query)
+      return useAPIMock.mock.lastCall as unknown
+    }
+    const filters = { limit: 20, status: 'active' }
+
+    expect(await searched('https://example.com/spring-sale-newsletter-signup-form'))
+      .toEqual(['/api/link/search', { query: { slug: 'spring-sale-newsletter-signup-form', ...filters } }])
+
+    linksStore.tag = 'marketing'
+    const taggedFilters = { ...filters, tag: 'marketing' }
+    expect(await searched('https://go.example.com/promo?utm_source=xhs'))
+      .toEqual(['/api/link/search', { query: { slug: 'promo', ...taggedFilters } }])
+
+    const longSlug = 'spring-sale-newsletter-signup-form-with-extra-segments'
+    expect(await searched(longSlug))
+      .toEqual(['/api/link/search', { query: { slug: longSlug, ...taggedFilters } }])
+
+    const longUrl = 'https://other.example/guides/a-very-long-destination-url?utm_source=sink'
+    expect(await searched(longUrl))
+      .toEqual(['/api/link/search', { query: { url: longUrl, ...taggedFilters } }])
+  })
+
+  it('keeps links synchronized after edits when searching by full short link', async () => {
+    const store = useDashboardLinksSearchStore()
+    useAPIMock.mockResolvedValueOnce([{ slug: 'promo', url: 'https://target.example/old', tags: [] }] as never)
+
+    await store.searchLinks('https://go.example.com/promo')
+    expect(store.links).toHaveLength(1)
+
+    const edited = {
+      id: 'id-1',
+      slug: 'promo',
+      url: 'https://target.example/new?ref=1',
+      comment: 'Updated',
+      tags: ['sale'],
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    store.syncLink(edited, 'edit')
+    store.syncLink({ ...edited, slug: 'promo-2' }, 'create')
+
+    expect(store.links).toEqual([{
+      slug: 'promo',
+      url: 'https://target.example/new',
+      comment: 'Updated',
+      expiration: undefined,
+      tags: ['sale'],
+    }])
   })
 })

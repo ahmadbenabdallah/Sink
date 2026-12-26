@@ -807,6 +807,37 @@ describe('d1 link integration', () => {
     expect(await exact.json()).toEqual([expect.objectContaining({ slug: exactLink.slug })])
   })
 
+  it('searches and counts links by exact slug beyond the 48-byte LIKE limit while applying filters', async () => {
+    const tag = `exactslug-${crypto.randomUUID().slice(0, 8)}`
+    const link = makeLink(`spring-sale-newsletter-signup-form-${crypto.randomUUID()}`, { tags: [tag] })
+    expect((await postJson('/api/link/create', link)).status).toBe(201)
+
+    const find = async (params: Record<string, string>) => {
+      const response = await fetchWithAuth(`/api/link/search?${new URLSearchParams(params)}`)
+      expect(response.status).toBe(200)
+      return (await response.json() as Link[]).map(link => link.slug)
+    }
+    expect(await find({ slug: link.slug })).toEqual([link.slug])
+    expect(await find({ slug: link.slug.toUpperCase() })).toEqual([link.slug])
+    expect(await find({ slug: link.slug.slice(0, -1) })).toEqual([])
+    expect(await find({ slug: link.slug, tag })).toEqual([link.slug])
+    expect(await find({ slug: link.slug, tag: 'other-tag' })).toEqual([])
+    expect(await find({ slug: link.slug, status: 'expired' })).toEqual([])
+    expect(await find({ slug: link.slug, q: 'no-such-keyword' })).toEqual([])
+
+    const counted = await fetchWithAuth(`/api/link/count?slug=${link.slug}`)
+    expect(counted.status).toBe(200)
+    expect(await counted.json()).toEqual({ count: 1 })
+  })
+
+  it('finds a slug stored with capitals by the same spelling, like the redirect does', async () => {
+    const stored = makeLink(`Mixed-${crypto.randomUUID()}`)
+    await insertD1Link(stored)
+    const find = async (slug: string) => await (await fetchWithAuth(`/api/link/search?slug=${slug}`)).json()
+    expect(await find(stored.slug)).toEqual([expect.objectContaining({ slug: stored.slug })])
+    expect(await find(stored.slug.toLowerCase())).toEqual([])
+  })
+
   it('filters search results by normalized tag and expiration status', async () => {
     const now = Math.floor(Date.now() / 1000)
     const tag = `search-${crypto.randomUUID().slice(0, 8)}`

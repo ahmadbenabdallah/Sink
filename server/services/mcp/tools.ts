@@ -98,11 +98,11 @@ const linkTools: McpToolDefinition[] = [
   defineTool({
     name: 'search_links',
     level: 'read',
-    description: 'Search links by keyword or destination URL. One of `q` or `url` is required; without either the result is empty. A `url` search ignores the query string, so compare the returned `url` with the one you want.',
+    description: 'Search links by keyword, slug, or destination URL. One of `q`, `slug`, or `url` is required; without any the result is empty. A `url` search ignores the query string, so compare the returned `url` with the one you want.',
     inputSchema: McpSearchLinksSchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
-      const links = args.q || args.url ? await searchLinks(event, { ...args, storedUrl: true }) : []
+      const links = args.q || args.slug || args.url ? await searchLinks(event, { ...args, storedUrl: true }) : []
       return { links }
     },
   }),
@@ -123,7 +123,7 @@ const linkTools: McpToolDefinition[] = [
   defineTool({
     name: 'count_links',
     level: 'read',
-    description: 'Count links matching an optional keyword, URL, tag, or expiration status.',
+    description: 'Count links matching an optional keyword, slug, URL, tag, or expiration status.',
     inputSchema: McpCountLinksSchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
