@@ -48,7 +48,8 @@ export async function putLinkCache(event: H3Event, link: Link, effectiveExpiresA
   const now = Math.floor(Date.now() / 1000)
   const linkExpiration = effectiveExpiresAt === undefined ? getExpiration(event, link.expiration) : effectiveExpiresAt
   const expiration = Math.min(linkExpiration ?? Infinity, now + LINK_CACHE_MAX_AGE_SECONDS)
-  if (expiration < now + KV_MIN_EXPIRATION_SECONDS)
+  // `<=`: the clock may tick before KV compares.
+  if (expiration <= now + KV_MIN_EXPIRATION_SECONDS)
     return false
   try {
     await event.context.cloudflare.env.KV.put(`link:${link.slug}`, JSON.stringify(link), { expiration })

@@ -533,6 +533,17 @@ describe('d1 link integration', () => {
     expect(await getD1Link(link.slug)).toMatchObject({ effectiveExpiresAt: nativeExpiration })
   })
 
+  it('does not take the one-day life of a cache entry for the expiration of a link it restores', async () => {
+    const link = makeLink()
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+    // The row is lost without a tombstone, as after a restore from an older database.
+    await db.delete(links).where(eq(links.slug, link.slug))
+
+    await runMigration(true)
+
+    expect(await getD1Link(link.slug)).toMatchObject({ expiration: null, effectiveExpiresAt: null })
+  })
+
   it('replaces expired rows during import without overwriting active rows', async () => {
     const now = Math.floor(Date.now() / 1000)
     const expired = makeLink()

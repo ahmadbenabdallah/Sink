@@ -149,6 +149,7 @@ export async function updateLink(event: H3Event, link: Link, expected?: Expected
   const result = await d1UpdateLink(event, link, expected)
   if (!result.updated)
     return false
+  // Unlike a create, an update leaves an entry that is now wrong, so it is removed when nothing replaced it.
   if (!await writeThroughCache(event, link, result.effectiveExpiresAt))
     await deleteLinkCache(event, link.slug)
   return true

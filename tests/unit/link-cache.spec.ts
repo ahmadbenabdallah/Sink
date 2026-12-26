@@ -25,7 +25,7 @@ describe('putLinkCache', () => {
   it.each([
     ['no expiration', null, NOW + DAY],
     ['a later expiration', NOW + 2 * DAY, NOW + DAY],
-    ['an earlier expiration', NOW + 60, NOW + 60],
+    ['an earlier expiration', NOW + 61, NOW + 61],
   ])('keeps an entry for a day at most: %s', async (_, expiration, keyExpiration) => {
     const stored = expiration === null ? link : { ...link, expiration }
 
@@ -35,7 +35,7 @@ describe('putLinkCache', () => {
     expect(kvPut).toHaveBeenCalledWith('link:cached', JSON.stringify(stored), { expiration: keyExpiration })
   })
 
-  it.each([NOW + 59, NOW - 1])('does not send a write KV would reject (expiration %i)', async (expiration) => {
+  it.each([NOW + 60, NOW - 1])('does not send a write KV would reject or that expires as it arrives (expiration %i)', async (expiration) => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await expect(putLinkCache(event, { ...link, expiration }, expiration)).resolves.toBe(false)

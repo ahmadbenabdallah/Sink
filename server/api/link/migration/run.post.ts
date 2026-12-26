@@ -156,7 +156,9 @@ export default eventHandler(async (event): Promise<LinkMigrationRunResult> => {
       link.slug = normalizeSlug(event, link.slug)
       const metadata = stored.metadata as Record<string, unknown> | null
       const metadataExpiration = typeof metadata?.expiration === 'number' ? metadata.expiration : undefined
-      const effectiveExpiresAt = metadataExpiration ?? key.expiration ?? getExpiration(event, link.expiration)
+      // A key without metadata is a cache entry this app wrote: its expiration is the cache's one-day cap, not the link's.
+      const keyExpiration = metadata ? key.expiration : undefined
+      const effectiveExpiresAt = metadataExpiration ?? keyExpiration ?? getExpiration(event, link.expiration)
 
       if (effectiveExpiresAt !== undefined && effectiveExpiresAt <= now) {
         result.expired++
