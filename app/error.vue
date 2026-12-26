@@ -34,7 +34,7 @@ function reload() {
         </NuxtLink>
       </template>
       <template v-else>
-        <h1 class="text-center text-lg font-medium">
+        <h1 class="text-center text-lg font-medium" role="alert">
           {{ $t(error.data?.messageKey ?? 'common.unexpected_error') }}
         </h1>
         <Button type="button" @click="reload">

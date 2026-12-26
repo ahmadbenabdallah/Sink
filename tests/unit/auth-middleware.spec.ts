@@ -8,7 +8,7 @@ const { useAPI, setAuthSession, clearAuthSession } = vi.hoisted(() => ({
 }))
 
 vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
-vi.stubGlobal('navigateTo', (path: string) => path)
+vi.stubGlobal('navigateTo', (path: string, options?: object) => options ? { path, ...options } : path)
 vi.stubGlobal('createError', (input: object) => input)
 vi.stubGlobal('useAuthSession', () => ({ setAuthSession, clearAuthSession }))
 vi.stubGlobal('useAPI', useAPI)
@@ -45,10 +45,10 @@ describe('auth middleware', () => {
     expect(await navigate('/dashboard/login')).toBe('/dashboard')
   })
 
-  it('redirects a 401 to the login page and clears the session', async () => {
+  it('reloads a 401 into the login page, so Cloudflare Access can sign the user in again, and clears the session', async () => {
     useAPI.mockRejectedValueOnce({ status: 401 })
 
-    expect(await navigate('/dashboard/links')).toBe('/dashboard/login')
+    expect(await navigate('/dashboard/links')).toEqual({ path: '/dashboard/login', external: true })
     expect(clearAuthSession).toHaveBeenCalledOnce()
   })
 

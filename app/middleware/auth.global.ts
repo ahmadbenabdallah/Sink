@@ -23,7 +23,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     if (to.path === '/dashboard/login')
       return
     if (unauthorized)
-      return navigateTo('/dashboard/login')
+      // A full page load, so an expired Cloudflare Access session goes back through Access.
+      return navigateTo('/dashboard/login', { external: true })
 
     return createError({
       statusCode: 503,
