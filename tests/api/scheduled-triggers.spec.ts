@@ -39,6 +39,7 @@ async function deleteNewBackups(before: Set<string>) {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   if (originalRetention === undefined)
     delete bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS
   else
@@ -86,6 +87,49 @@ describe('scheduled triggers', { concurrent: false }, () => {
         expect((await getD1Link(plaintext))?.password?.startsWith(LINK_PASSWORD_HASH_PREFIX)).toBe(true)
         expect((await backupKeys()).size).toBeGreaterThan(before.size)
       }, { timeout: 30_000, interval: 250 })
+    }
+    finally {
+      await deleteNewBackups(before)
+    }
+  })
+
+  it('still cleans up links and re-hashes passwords when the backup fails', { timeout: 60_000 }, async () => {
+    await setLinkStoreD1Mode()
+    originalRetention = bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS
+    bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS = '0'
+    const { expired, plaintext } = await seedLinks()
+    vi.spyOn(env.R2, 'createMultipartUpload').mockRejectedValue(new Error('R2 unavailable'))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await runScheduledTasks()
+
+    await vi.waitFor(async () => {
+      expect(await getD1Link(expired)).toBeNull()
+      expect((await getD1Link(plaintext))?.password?.startsWith(LINK_PASSWORD_HASH_PREFIX)).toBe(true)
+    }, { timeout: 30_000, interval: 250 })
+    expect(errors).toHaveBeenCalledWith({ event: 'backup.scheduled_failed', errorName: 'Error', message: 'R2 unavailable' })
+  })
+
+  it('still re-hashes passwords when the expired-link cleanup fails', { timeout: 60_000 }, async () => {
+    await setLinkStoreD1Mode()
+    originalRetention = bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS
+    bindings.NUXT_EXPIRED_LINK_RETENTION_DAYS = {
+      toString() {
+        throw new Error('cleanup unavailable')
+      },
+    }
+    const { expired, plaintext } = await seedLinks()
+    const before = await backupKeys()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      await runScheduledTasks()
+
+      await vi.waitFor(async () => {
+        expect((await getD1Link(plaintext))?.password?.startsWith(LINK_PASSWORD_HASH_PREFIX)).toBe(true)
+      }, { timeout: 30_000, interval: 250 })
+      expect(await getD1Link(expired)).not.toBeNull()
+      expect(errors).toHaveBeenCalledWith({ event: 'link_cleanup.scheduled_failed', errorName: 'Error', message: 'cleanup unavailable' })
     }
     finally {
       await deleteNewBackups(before)
