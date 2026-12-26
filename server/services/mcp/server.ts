@@ -29,6 +29,8 @@ function createMcpServer(event: H3Event, caller: McpCaller): McpServer {
     // open to announce a change on.
     capabilities: { tools: { listChanged: false } },
     instructions: `${INSTRUCTIONS} This connection has the \`${caller.level}\` level; tools outside it are not available.`,
+    // Above the largest real input, about 700: a geo target for every two-letter code (26 * 26) plus the other link fields.
+    maxToolInputElements: 1_000,
   })
   registerMcpTools(server, event, caller)
   return server
