@@ -83,7 +83,7 @@ R2 归档用于下载和离线分析，仪表盘不会读取它。
 - `analytics_export.write_budget`：每日数据今天已写入 50,000 行 D1（约为免费套餐每日写入额度的一半），停止到下一个 UTC 日。归档继续进行。
 - `analytics_export.size_limit`（每小时记录一次）：D1 数据库超过 400 MB，或 D1 未返回数据库大小，每日数据停止写入。归档继续进行。
 - `analytics_export.steps_released`：重新尝试的被跳过步骤数量，每天最多一次。
-- `analytics_export.step_parked`：某个步骤的返回结果连续 3 次不正确（例如记录数少于统计数、某行无法读取、某页取值过长无法写入，或每日数据后续分页的查询被拒绝，该查询包含已记录的值，或后续分页无法越过上次保存的值），该步骤会被跳过；对于小时归档，已收到的数据仍保存在文件中。被跳过至少 24 小时的步骤，只要 Analytics Engine 仍保留该日期的数据，就会在下一次每日启动时（UTC 00:00）自动重试。要立即重试被跳过的步骤，请运行：
+- `analytics_export.step_parked`：某个步骤的返回结果连续 3 次不正确（例如记录数少于统计数、某行无法读取、某页取值过长无法写入，或每日数据后续分页的查询被拒绝，该查询包含已记录的值，或后续分页无法越过上次保存的值），该步骤会被跳过；对于小时归档，已收到的数据仍保存在文件中。被跳过至少 24 小时的步骤，只要 Analytics Engine 仍保留该日期的数据，就会在下一次每日启动时（UTC 00:00）自动重试。要立即重试被跳过的步骤（仅限 89 天以内的日期），请运行：
 
 ```sh
 npx wrangler d1 execute <database> --remote --command "UPDATE analytics_export_steps SET parked_at = NULL, attempts = 0 WHERE parked_at IS NOT NULL"
