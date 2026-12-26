@@ -48,6 +48,7 @@
       "history_daily": "Hari yang lebih lama dari 3 bulan berasal dari total harian, per hari UTC. Pengunjung dan perujuk untuk hari tersebut adalah perkiraan.",
       "history_missing": "Hari lama tanpa data: {count}.",
       "history_recent_only": "Tren mingguan hanya mencakup 3 bulan terakhir.",
+      "history_utm": "Data UTM hanya mencakup 3 bulan terakhir.",
       "history_budget": "Hari lama baru tersedia lagi besok: batas baca hari ini sudah tercapai."
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "Wilayah",
       "city": "Kota",
       "referer": "Referer",
+      "utm_source": "Sumber UTM",
+      "utm_campaign": "Kampanye UTM",
       "slug": "Slug",
       "language": "Bahasa",
       "timezone": "Zona Waktu",

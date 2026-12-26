@@ -141,7 +141,7 @@ describe('analytics archive', { concurrent: false }, () => {
     const object = await env.R2.get(archiveKey(OLDEST, 0))
     expect(await object?.text()).toBe(`${ndjson(4, first).join('\n')}\n`)
     const raw = analyticsCalls().map(([, init]) => String(init?.body)).filter(sql => sql.includes('FORMAT'))
-    expect(raw[0]).toBe(`select timestamp, _sample_interval, index1, blob1 as slug, blob2 as url, blob3 as ua, blob4 as ip, blob5 as referer, blob6 as country, blob7 as region, blob8 as city, blob9 as timezone, blob10 as language, blob11 as os, blob12 as browser, blob13 as browserType, blob14 as device, blob15 as deviceType, blob16 as COLO, double1 as latitude, double2 as longitude from sink where timestamp >= toDateTime(${first}) and timestamp < toDateTime(${first + 3600}) order by timestamp limit 4 FORMAT JSONEachRow`)
+    expect(raw[0]).toBe(`select timestamp, _sample_interval, index1, blob1 as slug, blob2 as url, blob3 as ua, blob4 as ip, blob5 as referer, blob6 as country, blob7 as region, blob8 as city, blob9 as timezone, blob10 as language, blob11 as os, blob12 as browser, blob13 as browserType, blob14 as device, blob15 as deviceType, blob16 as COLO, blob18 as utm_source, blob19 as utm_campaign, double1 as latitude, double2 as longitude from sink where timestamp >= toDateTime(${first}) and timestamp < toDateTime(${first + 3600}) order by timestamp limit 4 FORMAT JSONEachRow`)
     // Empty hours are done without a file.
     expect(await env.R2.head(archiveKey(OLDEST, 1))).toBeNull()
     for (const hour of [0, 1, 2])

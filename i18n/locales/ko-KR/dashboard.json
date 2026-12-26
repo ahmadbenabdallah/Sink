@@ -48,6 +48,7 @@
       "history_daily": "3개월보다 오래된 날짜는 UTC 기준 일별 합계에서 가져옵니다. 해당 날짜의 방문자와 리퍼러는 추정치입니다.",
       "history_missing": "데이터가 없는 이전 날짜: {count}일.",
       "history_recent_only": "주간 추세는 최근 3개월만 다룹니다.",
+      "history_utm": "UTM 데이터는 최근 3개월만 다룹니다.",
       "history_budget": "이전 날짜는 내일 다시 볼 수 있습니다. 오늘의 읽기 한도에 도달했습니다."
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "지역",
       "city": "도시",
       "referer": "참조자",
+      "utm_source": "UTM 소스",
+      "utm_campaign": "UTM 캠페인",
       "slug": "슬러그",
       "language": "언어",
       "timezone": "시간대",

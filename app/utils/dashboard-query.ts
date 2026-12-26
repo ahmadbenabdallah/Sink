@@ -1,7 +1,13 @@
+import type { UtmField } from '../../shared/schemas/analytics'
 import type { TrafficSort } from '../../shared/schemas/link-traffic'
+import { isUtmField, UTM_FIELDS, UtmValueSchema } from '../../shared/schemas/analytics'
 import { TRAFFIC_SORTS } from '../../shared/schemas/link-traffic'
 
-export { TRAFFIC_SORTS }
+export { isUtmField, TRAFFIC_SORTS, UTM_FIELDS }
+export type { UtmField }
+
+/** The analysis page's UTM filters; an empty string is one, it selects untagged visits. */
+export type DashboardUtmFilters = { [field in UtmField]?: string }
 
 export type DashboardQueryValue = string | null | (string | null)[] | undefined
 export type DashboardQuery = Record<string, DashboardQueryValue>
@@ -48,7 +54,7 @@ export type DashboardLinkStatusQuery = typeof LINK_STATUSES[number]
 export type AnalysisView = typeof ANALYSIS_VIEWS[number]
 export type HeatmapMetric = typeof HEATMAP_METRICS[number]
 
-export interface AnalysisQueryState {
+export interface AnalysisQueryState extends DashboardUtmFilters {
   datePreset: AnalysisDatePreset | null
   dateRange?: [number, number]
   slugs: string[]
@@ -123,6 +129,17 @@ function normalizeSlugs(values: string[]): string[] {
   )].sort((a, b) => a.localeCompare(b))
 }
 
+/** The UTM filters among `values`, exactly as given: the first of a repeated one, none that is never stored. */
+export function pickUtmFilters(values: { [field in UtmField]?: DashboardQueryValue }): DashboardUtmFilters {
+  const filters: DashboardUtmFilters = {}
+  for (const field of UTM_FIELDS) {
+    const label = UtmValueSchema.safeParse(queryValues(values[field])[0])
+    if (label.success)
+      filters[field] = label.data
+  }
+  return filters
+}
+
 export function parseAnalysisQuery(query: DashboardQuery, allowSlugs = true): AnalysisQueryState {
   const from = unixTimestamp(query.from)
   const to = unixTimestamp(query.to)
@@ -139,6 +156,7 @@ export function parseAnalysisQuery(query: DashboardQuery, allowSlugs = true): An
     datePreset,
     dateRange: customRange,
     slugs: allowSlugs ? routeSlugs : [],
+    ...pickUtmFilters(query),
     view: enumValue(query.view, ANALYSIS_VIEWS) ?? 'trend',
     metric: enumValue(query.metric, HEATMAP_METRICS) ?? 'visits',
   }
@@ -163,6 +181,7 @@ export function serializeAnalysisQuery(
 
   if (options.allowSlugs !== false && state.slugs.length)
     query.slugs = normalizeSlugs(state.slugs)
+  Object.assign(query, pickUtmFilters(state))
   if (state.view !== 'trend')
     query.view = state.view
   if (state.view === 'heatmap' && state.metric !== 'visits')

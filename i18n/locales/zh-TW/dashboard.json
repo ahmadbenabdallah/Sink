@@ -48,6 +48,7 @@
       "history_daily": "超過 3 個月的日期來自按 UTC 日計算的每日彙總，這些日期的訪客數和來源數為估算值。",
       "history_missing": "沒有資料的較早日期：{count} 天。",
       "history_recent_only": "每週趨勢只涵蓋最近 3 個月。",
+      "history_utm": "UTM 資料只涵蓋最近 3 個月。",
       "history_budget": "較早的日期明天才能再次查看：今天的讀取上限已用完。"
     },
     "date_picker": {
@@ -68,6 +69,8 @@
       "region": "地區",
       "city": "城市",
       "referer": "來源",
+      "utm_source": "UTM 來源",
+      "utm_campaign": "UTM 活動",
       "slug": "短連結",
       "language": "語言",
       "timezone": "時區",

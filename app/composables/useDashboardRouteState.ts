@@ -6,6 +6,7 @@ import {
   parseDashboardSlug,
   parseLinksQuery,
   parseRealtimeQuery,
+  pickUtmFilters,
   serializeAnalysisQuery,
   serializeLinksQuery,
   serializeRealtimeQuery,
@@ -27,6 +28,7 @@ export function useDashboardAnalysisRouteState(options: { detail?: boolean } = {
       datePreset: store.datePreset,
       dateRange: [store.dateRange.startAt, store.dateRange.endAt],
       slugs: filterSlugs(store.filters),
+      ...pickUtmFilters(store.filters),
       view: store.viewMode,
       metric: store.heatmapMetric,
     }, {

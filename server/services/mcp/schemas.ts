@@ -104,8 +104,8 @@ export const McpCreateLinkSchema = CreateLinkSchema
 
 /**
  * The access-log dimensions an agent may group by. Left out: `ua` (the raw user
- * agent), `ip`, and `device` (a model name captured from the user agent). All
- * three are text a visitor chooses, with no shape to check it against. The
+ * agent), `ip`, `device` (a model name captured from the user agent), and the
+ * UTM labels. All are text a visitor chooses, with no shape to check it against. The
  * remaining visitor-influenced dimensions are filtered in `metric-names.ts`.
  * Listed explicitly so a dimension added to the access log is not offered to
  * agents until it is added here.

@@ -97,6 +97,23 @@ describe('analytics older than 88 days', { concurrent: false }, () => {
     })
   })
 
+  it.each(['wechat', ''])('does not count the old days under utm_source=%j, which the daily rows do not hold', async (source) => {
+    for (const path of ['/api/stats/counters', '/api/stats/views?unit=day', '/api/stats/metrics?type=country']) {
+      const [route, extra] = path.split('?')
+      expect(await get(route!, { ...OLD, ...Object.fromEntries(new URLSearchParams(extra)), utm_source: source }), path).toEqual({
+        data: [],
+        history: { daysFromRollups: 0, missingDays: 3, unavailable: 'filter' },
+      })
+    }
+  })
+
+  it('says a UTM list does not cover the old days', async () => {
+    expect(await get('/api/stats/metrics', { ...OLD, type: 'utm_source' })).toEqual({
+      data: [],
+      history: { daysFromRollups: 0, missingDays: 3, unavailable: 'filter' },
+    })
+  })
+
   it('charts the finished days by UTC date', async () => {
     expect(await get('/api/stats/views', { ...OLD, unit: 'day', clientTimezone: 'Europe/Paris' })).toMatchObject({
       data: [

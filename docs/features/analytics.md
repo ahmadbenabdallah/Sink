@@ -37,6 +37,16 @@ To hide detected bots from stats and [click webhooks](/configuration/webhooks), 
 
 **Deleted links are hidden.** When you delete a link (from the dashboard, the API or the MCP `delete_link` tool), its traffic disappears from every chart, list, export and MCP analytics answer. A new link that reuses the slug starts from zero. Restoring the link by import, which keeps its id, brings its history back. Links removed automatically by the [expired-link cleanup](/configuration/) keep their history, and links deleted before this version stay visible until Analytics Engine expires their data. Only the 2,000 most recent deletions of the last three months are hidden, so after more deletions than that the oldest ones' remaining traffic shows again. The R2 archive and the daily numbers in D1 still keep every link.
 
+## UTM attribution
+
+Share `/event?utm_source=wechat&utm_campaign=spring` and `/event?utm_source=xhs&utm_campaign=spring` to compare two posters for the same event. Sink reads these two parameters from the short link the visitor opens, even when query forwarding is off. Tags on the destination URL do not count. Click webhooks are unchanged.
+
+On the Analysis page and on a link's page, open **UTM Source** or **UTM Campaign** and select a value to filter the dashboard. Combine both filters, share the resulting dashboard URL, or clear each filter separately. **(None)** selects untagged visits, which include every visit recorded before you deployed the version with UTM tracking.
+
+Sink uses the first occurrence of each parameter, removes control characters, single quotes and backslashes, trims whitespace, and keeps up to 128 UTF-16 code units per value. Matching is case-sensitive and treats commas as part of the value. A visit that goes through a password or unsafe-link page is recorded without tags.
+
+UTM data covers the last three months only, as long as Analytics Engine keeps it. It is not in the daily numbers described [below](#keeping-analytics-beyond-three-months), so a UTM list or filter over a longer range leaves the older days out, and the page says so. The R2 archive files do hold both values. Values are stored as sent, so do not put anything that identifies a person, such as an email address or a recipient ID, in these two parameters.
+
 ## Near-realtime page
 
 ::: tip Not a live stream
@@ -69,7 +79,7 @@ The Analysis page reads the daily numbers for days older than 88 days, which Ana
 - A day whose daily numbers are not written yet is shown as without data, never as zero. One view reads at most the 366 days before the last 88; earlier days are shown as without data too.
 - To stay inside the free plan's D1 reads, these old-day reads stop for the day after reading 2,000,000 D1 rows; the page then says the older days are available again tomorrow.
 - Where no daily numbers exist at all (Pages, or a Worker without R2), the page reads Analytics Engine as before.
-- Filtering by link or slug works; other filters (API only) leave the old days out, and the answer's `history` field says so.
+- Filtering by link or slug works; UTM lists, UTM filters and the other filters (API only) leave the old days out, and the answer's `history` field says so.
 - Link cards, the CSV export, recent events, the globe and the MCP analytics tools read Analytics Engine only, as before.
 
 The R2 archive is for download and offline analysis; the dashboard does not read it.

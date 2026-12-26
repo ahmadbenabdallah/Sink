@@ -11,13 +11,19 @@ import {
   MediaPlayers,
   Vehicles,
 } from 'ua-parser-js/extensions'
-import { parseURL } from 'ufo'
+import { parseQuery, parseURL } from 'ufo'
 import { getFlag } from '#shared/utils/flag'
+import { UTM_MAX_LENGTH } from '../../shared/schemas/analytics'
 
 function toBlobNumber(blob: string) {
   return +blob.replace(/\D/g, '')
 }
 
+/**
+ * Analytics Engine columns, by position: a column in use must never move or
+ * change meaning, because the rows already written keep theirs. blob17 is left
+ * for upstream's `domain`.
+ */
 export const blobsMap = {
   blob1: 'slug',
   blob2: 'url',
@@ -35,6 +41,8 @@ export const blobsMap = {
   blob14: 'device',
   blob15: 'deviceType',
   blob16: 'COLO',
+  blob18: 'utm_source',
+  blob19: 'utm_campaign',
 } as const
 
 export const doublesMap = {
@@ -76,19 +84,9 @@ export const logsMap = Object.fromEntries([
 ]) as LogsMap
 
 export function logs2blobs(logs: LogsMap) {
-  return (Object.keys(blobsMap) as BlobsKey[])
-    .sort((a, b) => toBlobNumber(a) - toBlobNumber(b))
-    .map(key => String(logs[blobsMap[key] as LogsKey] || ''))
-}
-
-export function blobs2logs(blobs: string[]) {
-  const logsList = Object.keys(blobsMap)
-
-  return blobs.reduce((logs, blob, i) => {
-    const key = blobsMap[logsList[i] as BlobsKey]
-    logs[key] = blob
-    return logs
-  }, {} as Partial<LogsMap>)
+  const last = Math.max(...Object.keys(blobsMap).map(toBlobNumber))
+  // The array is positional, so an unused column is written as an empty string.
+  return Array.from({ length: last }, (_, i) => String(logs[blobsMap[`blob${i + 1}` as BlobsKey] as LogsKey] || ''))
 }
 
 export function logs2doubles(logs: LogsMap) {
@@ -97,14 +95,12 @@ export function logs2doubles(logs: LogsMap) {
     .map(key => Number(logs[doublesMap[key] as LogsKey] || 0))
 }
 
-export function doubles2logs(doubles: number[]) {
-  const logsList = Object.keys(doublesMap)
-
-  return doubles.reduce((logs, double, i) => {
-    const key = doublesMap[logsList[i] as DoublesKey]
-    logs[key] = double
-    return logs
-  }, {} as Partial<LogsMap>)
+/** The access-log fields of an Analytics Engine row; a column the row does not hold reads as empty. */
+export function row2logs(row: Record<string, string | undefined>) {
+  return Object.fromEntries([
+    ...Object.entries(blobsMap).map(([column, name]) => [name, row[column] ?? '']),
+    ...Object.entries(doublesMap).map(([column, name]) => [name, +(row[column] ?? 0)]),
+  ]) as LogsMap
 }
 
 /**
@@ -138,6 +134,11 @@ export function truncateUtf8(value: string, maxBytes: number): string {
  */
 function stripQuotes(value?: string): string | undefined {
   return value?.replace(/['\\]/g, '')
+}
+
+/** A UTM label is visitor-chosen text: the first occurrence, reduced to what `UtmValueSchema` accepts. */
+function normalizeUtm(value: string | string[] | undefined): string {
+  return ((Array.isArray(value) ? value[0] : value) ?? '').replace(/[\p{Cc}'\\]/gu, '').trim().slice(0, UTM_MAX_LENGTH).toWellFormed().trimEnd()
 }
 
 function getCountryName(country?: string): string {
@@ -184,6 +185,7 @@ export function collectAccessLog(event: H3Event): AccessLogResult | undefined {
   }
 
   const countryName = getCountryName(cf?.country)
+  const query = parseQuery(parseURL(event.path).search)
   const logs = {
     url: link.url,
     slug: link.slug,
@@ -201,6 +203,8 @@ export function collectAccessLog(event: H3Event): AccessLogResult | undefined {
     device: stripQuotes(uaInfo?.device?.model),
     deviceType: uaInfo?.device?.type,
     COLO: cf?.colo,
+    utm_source: normalizeUtm(query.utm_source),
+    utm_campaign: normalizeUtm(query.utm_campaign),
 
     // For RealTime Globe
     latitude: Number(cf?.latitude || getHeader(event, 'cf-iplatitude') || 0),

@@ -22,9 +22,19 @@ describe('/api/stats/metrics', () => {
     expect(data).toHaveProperty('data')
   })
 
-  it.each(['os', 'device', 'country', 'referer'])('accepts the %s metric type', async (type) => {
+  it.each(['os', 'device', 'country', 'referer', 'utm_source', 'utm_campaign'])('accepts the %s metric type', async (type) => {
     const response = await fetchWithAuth(`/api/stats/metrics?slug=0&type=${type}`)
     expect(response.status).toBe(200)
+  })
+
+  it.each(['wechat', '', 'posters,print'])('accepts an exact UTM source filter: %j', async (source) => {
+    const response = await fetchWithAuth(`/api/stats/metrics?type=utm_campaign&utm_campaign=Spring&utm_source=${encodeURIComponent(source)}`)
+    expect(response.status).toBe(200)
+  })
+
+  it.each(['bad\nsource', 'x'.repeat(129), 'x\\\' or 1=1'])('rejects a UTM source that is never stored: %j', async (source) => {
+    const response = await fetchWithAuth(`/api/stats/metrics?type=utm_campaign&utm_campaign=Spring&utm_source=${encodeURIComponent(source)}`)
+    expect(response.status).toBe(400)
   })
 
   it('returns 400 for invalid metric type', async () => {
