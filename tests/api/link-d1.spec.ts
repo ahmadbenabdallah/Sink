@@ -99,6 +99,35 @@ describe('d1 link integration', () => {
     expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: 'https://tampered.example/' })
   })
 
+  it('caches a link without an expiration for a day and keeps it unexpiring', async () => {
+    const link = makeLink()
+    const before = Math.floor(Date.now() / 1000)
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+
+    const { keys } = await env.KV.list({ prefix: `link:${link.slug}` })
+    expect(keys[0]?.expiration).toBeGreaterThanOrEqual(before + 86_400)
+    expect(keys[0]?.expiration).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 86_400)
+    expect(await getStoredLink(link.slug)).not.toHaveProperty('expiration')
+    expect(await getD1Link(link.slug)).toMatchObject({ expiration: null, effectiveExpiresAt: null })
+    const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
+    expect(redirect.headers.get('Location')).toBe(link.url)
+  })
+
+  it('stops serving the old target when the cache refuses the edited link', async () => {
+    const link = makeLink()
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+    expect(await getStoredLink(link.slug)).toMatchObject({ url: link.url })
+
+    // KV rejects an expiration less than 60 seconds away, so this edit reaches D1 only.
+    const edited = { slug: link.slug, url: 'https://example.com/edited', expiration: Math.floor(Date.now() / 1000) + 30 }
+    expect((await putJson('/api/link/edit', edited)).status).toBe(201)
+    expect(await getD1Link(link.slug)).toMatchObject({ url: edited.url })
+
+    const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
+    expect(redirect.headers.get('Location')).toBe(edited.url)
+    expect(await getStoredLink(link.slug)).toBeNull()
+  })
+
   it('defaults list ordering to newest', async () => {
     const tag = `order-${crypto.randomUUID().slice(0, 8)}`
     const older = makeLink(undefined, { createdAt: 10, updatedAt: 10, tags: [tag] })
@@ -502,6 +531,17 @@ describe('d1 link integration', () => {
     await runMigration(true)
 
     expect(await getD1Link(link.slug)).toMatchObject({ effectiveExpiresAt: nativeExpiration })
+  })
+
+  it('does not take the one-day life of a cache entry for the expiration of a link it restores', async () => {
+    const link = makeLink()
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+    // The row is lost without a tombstone, as after a restore from an older database.
+    await db.delete(links).where(eq(links.slug, link.slug))
+
+    await runMigration(true)
+
+    expect(await getD1Link(link.slug)).toMatchObject({ expiration: null, effectiveExpiresAt: null })
   })
 
   it('replaces expired rows during import without overwriting active rows', async () => {
