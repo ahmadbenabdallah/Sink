@@ -26,6 +26,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
       // A full page load, so an expired Cloudflare Access session goes back through Access.
       return navigateTo('/dashboard/login', { external: true })
 
+    // A filter change stays on the page in use. Cancel it: an error would reject router calls nobody awaits.
+    // Not on the first load, where Nuxt turns `false` into a 404 page.
+    if (to.path === from.path && !useNuxtApp().isHydrating)
+      return false
+
     return createError({
       statusCode: 503,
       // Nuxt shows any error on the first load; later, only a fatal one replaces the page (or login form) in use.

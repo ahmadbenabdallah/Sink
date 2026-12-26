@@ -5,15 +5,11 @@ description: OpenAPI docs, authentication, CORS, and endpoint index for Sink.
 
 # REST API
 
-## Interactive docs
+## OpenAPI document
 
-Every Sink instance publishes API docs at:
+Every Sink instance publishes a machine-readable OpenAPI document at `https://your-domain/_docs/openapi.json`. Import it into your API client or OpenAPI viewer.
 
-- `https://your-domain/_docs/openapi.json` — machine-readable OpenAPI
-- `https://your-domain/_docs/scalar` — friendly UI
-- `https://your-domain/_docs/swagger` — classic Swagger UI
-
-Use your own domain. Public demo: [https://sink.cool/_docs/scalar](https://sink.cool/_docs/scalar).
+An instance does not serve a Scalar or Swagger page itself: those pages would run third-party scripts on the same origin as your dashboard. To browse the API in a UI, use the public demo: [https://sink.cool/_docs/scalar](https://sink.cool/_docs/scalar).
 
 ## Authentication
 
@@ -44,7 +40,7 @@ Until you open **Dashboard → Links** once after deploy, most `/api/link/**` ca
 
 ## Endpoint groups
 
-Use the OpenAPI UI for full request/response details.
+Use the OpenAPI document for full request/response details.
 
 | Group         | Routes                                                                                       |
 | ------------- | -------------------------------------------------------------------------------------------- |

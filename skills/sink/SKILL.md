@@ -291,8 +291,6 @@ Returns `text/csv` with `slug`, `url`, `viewer`, `views`, and `referer` columns.
 ## OpenAPI Docs
 
 - JSON: `/_docs/openapi.json`
-- Scalar UI: `/_docs/scalar`
-- Swagger UI: `/_docs/swagger`
 
 ## cURL Examples
 

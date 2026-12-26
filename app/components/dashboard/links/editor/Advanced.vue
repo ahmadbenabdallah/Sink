@@ -8,6 +8,7 @@ import { today } from '@internationalized/date'
 import { CalendarIcon, Plus, Sparkles, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { isMaskedLinkPassword, LINK_PASSWORD_MASK_PREFIX } from '#shared/utils/link-password'
+import { isFlagOn } from '#shared/utils/runtime-flag'
 import { cn } from '@/lib/utils'
 
 const props = defineProps<{
@@ -32,8 +33,7 @@ const { t, locale } = useI18n()
 
 type GeoRoute = DashboardLinkFormData['geo'][number]
 
-// Runtime env parsing turns NUXT_PUBLIC_LINK_PROXY_ENABLED into a boolean.
-const linkProxyEnabled = !!useRuntimeConfig().public.linkProxyEnabled
+const linkProxyEnabled = isFlagOn(useRuntimeConfig().public.linkProxyEnabled)
 
 // Proxy and cloaking are exclusive delivery modes; enabling one turns the other off.
 // A hidden proxy switch keeps its stored value instead of being cleared by cloaking.
@@ -62,10 +62,13 @@ function getGeoRows(field: AnyFieldApi) {
   }))
 }
 
-const storedPassword = props.form.getFieldValue('password')
+let storedPassword = props.form.getFieldValue('password')
 
-// The Clear button removes itself when clicked, which would drop keyboard focus to the dialog.
-function focusPasswordInput() {
+function removePassword(field: AnyFieldApi) {
+  field.handleChange('')
+  // Otherwise typing and deleting text would bring the stored password back.
+  storedPassword = ''
+  // The button removes itself when clicked, which would drop keyboard focus to the dialog.
   document.getElementById(`${props.idPrefix}-password`)?.focus()
 }
 
@@ -219,7 +222,7 @@ async function aiOg() {
             :validators="{ onBlur: textValidators.password, onSubmit: textValidators.password }"
           >
             <Field :data-invalid="isInvalid(field)">
-              <FieldLabel :id="`${idPrefix}-password-label`" :for="`${idPrefix}-${field.name}`">
+              <FieldLabel :for="`${idPrefix}-${field.name}`">
                 {{ $t('links.form.password_label') }}
               </FieldLabel>
               <FieldDescription>
@@ -244,14 +247,12 @@ async function aiOg() {
               />
               <Button
                 v-if="isMaskedLinkPassword(field.state.value)"
-                :id="`${idPrefix}-password-clear`"
                 type="button"
                 variant="ghost"
                 size="sm"
-                :aria-labelledby="`${idPrefix}-password-clear ${idPrefix}-password-label`"
-                @click="field.handleChange(''); focusPasswordInput()"
+                @click="removePassword(field)"
               >
-                {{ $t('links.form.utm_clear') }}
+                {{ $t('links.form.clear_password') }}
               </Button>
               <FieldError
                 v-if="isInvalid(field)"

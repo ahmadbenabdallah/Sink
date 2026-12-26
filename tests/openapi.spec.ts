@@ -21,6 +21,14 @@ function jsonBodySchema(spec: JsonObject, path: string, method: string) {
   return media?.schema
 }
 
+describe('/_docs UI routes', () => {
+  // Nitro's Scalar and Swagger pages load unpinned CDN scripts on the dashboard's origin.
+  it.each(['/_docs/scalar', '/_docs/swagger'])('%s serves no CDN script', async (path) => {
+    const html = await (await fetch(path)).text()
+    expect(html).not.toContain('cdn.jsdelivr.net')
+  })
+})
+
 describe('/_docs/openapi.json', () => {
   // The traffic sorts are for the dashboard only; Nitro would publish every route.
   it('leaves the dashboard-only traffic route out', async () => {

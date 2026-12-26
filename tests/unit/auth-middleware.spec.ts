@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getHttpErrorStatus } from '../../app/utils/http-error'
 
-const { useAPI, setAuthSession, clearAuthSession } = vi.hoisted(() => ({
+const { nuxtApp, useAPI, setAuthSession, clearAuthSession } = vi.hoisted(() => ({
+  nuxtApp: { isHydrating: false },
   useAPI: vi.fn(),
   setAuthSession: vi.fn(),
   clearAuthSession: vi.fn(),
@@ -10,6 +11,7 @@ const { useAPI, setAuthSession, clearAuthSession } = vi.hoisted(() => ({
 vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
 vi.stubGlobal('navigateTo', (path: string, options?: object) => options ? { path, ...options } : path)
 vi.stubGlobal('createError', (input: object) => input)
+vi.stubGlobal('useNuxtApp', () => nuxtApp)
 vi.stubGlobal('useAuthSession', () => ({ setAuthSession, clearAuthSession }))
 vi.stubGlobal('useAPI', useAPI)
 vi.stubGlobal('getHttpErrorStatus', getHttpErrorStatus)
@@ -24,6 +26,7 @@ function navigate(to: string, from = to) {
 describe('auth middleware', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    nuxtApp.isHydrating = false
   })
 
   afterAll(() => {
@@ -69,6 +72,7 @@ describe('auth middleware', () => {
     })
 
     it('reports the dashboard as unreachable on the first load and keeps the session', async () => {
+      nuxtApp.isHydrating = true
       expect(await navigate('/dashboard/links')).toMatchObject({
         statusCode: 503,
         data: { messageKey: 'dashboard.unreachable' },
@@ -81,10 +85,14 @@ describe('auth middleware', () => {
       expect(clearAuthSession).not.toHaveBeenCalled()
     })
 
-    // A fatal error would replace the page the user is working on, or the login form.
-    it('leaves the current page up on a query change and after a login', async () => {
-      expect(await navigate('/dashboard/links', '/dashboard/links')).toMatchObject({ fatal: false })
-      useAPI.mockRejectedValueOnce(failure)
+    // An error would reject the router call, which the callers changing a filter do not await.
+    it('cancels a query change without an error', async () => {
+      expect(await navigate('/dashboard/links', '/dashboard/links')).toBe(false)
+      expect(clearAuthSession).not.toHaveBeenCalled()
+    })
+
+    // A fatal error would replace the login form.
+    it('leaves the login form up after a login', async () => {
       expect(await navigate('/dashboard', '/dashboard/login')).toMatchObject({ fatal: false })
     })
 

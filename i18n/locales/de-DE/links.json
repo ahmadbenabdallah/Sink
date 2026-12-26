@@ -84,6 +84,7 @@
       "password_label": "Passwortschutz",
       "password_description": "Passwort zum Zugriff auf diesen Kurzlink erforderlich.",
       "password_placeholder": "Leer lassen zum Deaktivieren",
+      "clear_password": "Passwort entfernen",
       "og_settings": "OpenGraph-Einstellungen",
       "og_title": "Titel",
       "og_title_placeholder": "Leer lassen, um den URL-Hostnamen zu verwenden",
