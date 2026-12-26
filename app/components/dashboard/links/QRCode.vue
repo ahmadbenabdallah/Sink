@@ -27,21 +27,22 @@ const options = {
 const qrCode = new QRCodeStyling(options)
 const qrCodeEl = useTemplateRef<HTMLElement>('qrCodeEl')
 
-function updateColor(newColor: string) {
-  qrCode.update({
+function colorOptions(newColor: string) {
+  return {
     dotsOptions: { type: 'dots' as const, color: newColor },
     cornersSquareOptions: { type: 'extra-rounded' as const, color: newColor },
     cornersDotOptions: { type: 'dot' as const, color: newColor },
-  })
+  }
 }
 
 watch(color, (newColor) => {
-  updateColor(newColor)
+  qrCode.update(colorOptions(newColor))
 })
 
 function downloadQRCode() {
   const slug = props.data.split('/').pop()
-  qrCode.download({
+  // qr-code-styling 1.9.2 keeps the PNG canvas of the first export and update() redraws only the SVG, so export from a fresh instance.
+  new QRCodeStyling({ ...options, ...colorOptions(color.value) }).download({
     extension: 'png',
     name: `qr_${slug}`,
   })
