@@ -219,7 +219,7 @@ async function aiOg() {
             :validators="{ onBlur: textValidators.password, onSubmit: textValidators.password }"
           >
             <Field :data-invalid="isInvalid(field)">
-              <FieldLabel :id="`${idPrefix}-password-label`" :for="`${idPrefix}-${field.name}`">
+              <FieldLabel :for="`${idPrefix}-${field.name}`">
                 {{ $t('links.form.password_label') }}
               </FieldLabel>
               <FieldDescription>
@@ -244,14 +244,12 @@ async function aiOg() {
               />
               <Button
                 v-if="isMaskedLinkPassword(field.state.value)"
-                :id="`${idPrefix}-password-clear`"
                 type="button"
                 variant="ghost"
                 size="sm"
-                :aria-labelledby="`${idPrefix}-password-clear ${idPrefix}-password-label`"
                 @click="field.handleChange(''); focusPasswordInput()"
               >
-                {{ $t('links.form.utm_clear') }}
+                {{ $t('links.form.clear_password') }}
               </Button>
               <FieldError
                 v-if="isInvalid(field)"

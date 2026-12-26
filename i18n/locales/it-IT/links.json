@@ -84,6 +84,7 @@
       "password_label": "Protezione con Password",
       "password_description": "Richiedi una password per accedere a questo link breve.",
       "password_placeholder": "Lascia vuoto per disabilitare",
+      "clear_password": "Rimuovi password",
       "og_settings": "Impostazioni OpenGraph",
       "og_title": "Titolo",
       "og_title_placeholder": "Lascia vuoto per usare l'hostname dell'URL",
