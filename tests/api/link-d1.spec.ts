@@ -190,6 +190,15 @@ describe('d1 link integration', () => {
     expect(redirect.headers.get('Location')).toBe(expired.url)
   })
 
+  it.each(['create', 'upsert'])('lets the owner replace an expired link through %s', async (route) => {
+    const expired = makeLink(undefined, { comment: 'stored' })
+    await insertD1Link(expired, Math.floor(Date.now() / 1000) - 60)
+
+    const response = await postJson(`/api/link/${route}`, { slug: expired.slug, url: 'https://example.com/replaced' })
+    expect(response.status).toBe(201)
+    expect(await getD1Link(expired.slug)).toMatchObject({ url: 'https://example.com/replaced', comment: null, effectiveExpiresAt: null })
+  })
+
   it('serves legacy KV redirects before migration without mutating storage', async () => {
     await clearLinkMigrationState()
     const link = makeLink(undefined, { tags: ['legacy-tag'] })
