@@ -108,6 +108,7 @@ Sink 保留了以下防护机制：
 - **私网目标拦截：** 仅允许代理公网 `http(s)` 目标，拦截 `localhost`、IPv4 私网与保留段，以及 IPv6 的 `::`、`::1`、ULA、链路本地、组播和 `::ffff:` 映射地址。字面 IP 检查无法防御针对域名的 DNS rebinding。上游重定向由运行时自动跟随，仅对初始目标进行公网校验。
 - **请求头过滤：** 客户端请求中的 `cookie`、`host`、hop-by-hop 头、`content-length`、`cf-*`、`x-forwarded-*`、`x-real-ip` 与 `x-link-*` 不会转发给上游；`authorization` 及其他自定义请求头会透传。Sink 会自动补全 `x-forwarded-for`、`x-forwarded-proto` 和 `x-forwarded-host`。
 - **响应头过滤：** 剥离上游返回的 hop-by-hop 头、`set-cookie`、`service-worker-allowed` 与 `clear-site-data`。响应始终附加 `X-Content-Type-Options: nosniff`。
+- **Worker 脚本拦截：** 浏览器将短链作为 Service Worker、Shared Worker 或 Web Worker 脚本加载时返回 403；通过 `<script src>` 标签加载不受影响。
 - **受保护链接隔离：** 密码验证或不安全警告表单确认后，会在同一次请求中以不带请求体的 GET 请求上游，表单中的密码绝不会发往上游。API 客户端可直接通过 `x-link-password` 和 `x-link-confirm: true` 请求头透传请求体（JSON/二进制）。带有密码或 unsafe 的链接响应统一附加 `Cache-Control: private, no-store`。
 - **连接器限制：** MCP 连接器需要 `full` 级别才能为链接开启代理模式。
 

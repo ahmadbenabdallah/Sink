@@ -474,6 +474,67 @@ describe('/', () => {
     expect(binResponse.headers.get('content-type')).toBe('application/octet-stream')
   })
 
+  it('sandboxes a proxied HEAD response', async () => {
+    mockUpstream({
+      'head.test': () => new Response(null, { headers: { 'Content-Type': 'text/html' } }),
+    })
+    const slug = await createProxyLink('https://head.test/')
+
+    const response = await fetch(`/${slug}`, { method: 'HEAD', redirect: 'manual' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-security-policy')).toBe('sandbox')
+    expect(upstreamCalls('head.test')[0]?.[1]?.method).toBe('HEAD')
+  })
+
+  it.each([404, 500])('sandboxes an upstream %i response', async (status) => {
+    mockUpstream({
+      'error.test': () => new Response('<html></html>', { status, headers: { 'Content-Type': 'text/html' } }),
+    })
+    const slug = await createProxyLink('https://error.test/')
+
+    const response = await fetch(`/${slug}`, { redirect: 'manual' })
+    expect(response.status).toBe(status)
+    expect(response.headers.get('content-security-policy')).toBe('sandbox')
+  })
+
+  it('keeps its sandbox when the upstream sends two CSP headers', async () => {
+    mockUpstream({
+      'two-csp.test': () => new Response('<html></html>', {
+        headers: [
+          ['Content-Type', 'text/html'],
+          ['Content-Security-Policy', 'default-src https:'],
+          ['Content-Security-Policy', 'sandbox allow-scripts'],
+        ],
+      }),
+    })
+    const slug = await createProxyLink('https://two-csp.test/')
+
+    const response = await fetch(`/${slug}`, { redirect: 'manual' })
+    expect(response.headers.get('content-security-policy')).toBe('default-src https:, sandbox allow-scripts, sandbox')
+  })
+
+  it('refuses to proxy a script for a service worker or web worker', async () => {
+    mockUpstream({
+      'worker.test': () => new Response('self', { headers: { 'Content-Type': 'text/javascript' } }),
+    })
+    const slug = await createProxyLink('https://worker.test/sw.js')
+
+    for (const [name, value] of [
+      ['Service-Worker', 'script'],
+      ['Sec-Fetch-Dest', 'serviceworker'],
+      ['Sec-Fetch-Dest', 'sharedworker'],
+      ['Sec-Fetch-Dest', 'worker'],
+    ] as const) {
+      const response = await fetch(`/${slug}`, { redirect: 'manual', headers: { [name]: value } })
+      expect(response.status, `${name}: ${value}`).toBe(403)
+    }
+    expect(upstreamCalls('worker.test').length).toBe(0)
+
+    // Other sites may load a proxied file with a <script src> tag.
+    const script = await fetch(`/${slug}`, { redirect: 'manual', headers: { 'Sec-Fetch-Dest': 'script' } })
+    expect(script.status).toBe(200)
+  })
+
   it('prefers device redirect over geo redirect', async () => {
     const slug = `device-over-geo-${crypto.randomUUID()}`
     const apple = 'https://apps.apple.com/app/sink-test-priority'
