@@ -50,8 +50,13 @@ export async function putLinkCache(event: H3Event, link: Link, effectiveExpiresA
 }
 
 export async function deleteLinkCache(event: H3Event, slug: string): Promise<void> {
+  const { KV } = event.context.cloudflare.env
   try {
-    await event.context.cloudflare.env.KV.delete(`link:${slug}`)
+    await KV.delete(`link:${slug}`).catch(async () => {
+      // KV limits writes to one key to one per second, so the second try waits that long.
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      await KV.delete(`link:${slug}`)
+    })
   }
   catch (error) {
     logCacheError('delete', slug, error)

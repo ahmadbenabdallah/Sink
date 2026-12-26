@@ -35,15 +35,17 @@ export function buildShortLink(event: H3Event, slug: string): string {
   return `${getRequestProtocol(event)}://${getRequestHost(event)}/${slug}`
 }
 
-async function writeThroughCache(event: H3Event, link: Link, effectiveExpiresAt?: number | null): Promise<void> {
+/** Resolves to false when the cache write failed, so an older entry may still be there. */
+async function writeThroughCache(event: H3Event, link: Link, effectiveExpiresAt?: number | null): Promise<boolean> {
   if (!isActiveLinkExpiration(effectiveExpiresAt)) {
     await deleteLinkCache(event, link.slug)
-    return
+    return true
   }
   if (!await putLinkCache(event, link, effectiveExpiresAt))
-    return
+    return false
   if (!await d1HasActiveLinkVersion(event, link))
     await deleteLinkCache(event, link.slug)
+  return true
 }
 
 export async function getLink(event: H3Event, slug: string, cacheTtl?: number): Promise<Link | null> {
@@ -57,6 +59,7 @@ export async function getLink(event: H3Event, slug: string, cacheTtl?: number): 
   const stored = await d1GetActiveLink(event, slug)
   if (!stored)
     return null
+  // A failed write needs no delete here: there was no usable entry, and redirects must not use up the daily delete limit.
   await writeThroughCache(event, stored.link, stored.effectiveExpiresAt)
   return stored.link
 }
@@ -82,7 +85,8 @@ export async function createLink(event: H3Event, link: Link): Promise<boolean> {
   const result = await d1CreateLink(event, link)
   if (!result.created)
     return false
-  await writeThroughCache(event, link, result.effectiveExpiresAt)
+  if (!await writeThroughCache(event, link, result.effectiveExpiresAt))
+    await deleteLinkCache(event, link.slug)
   return true
 }
 
@@ -149,7 +153,8 @@ export async function updateLink(event: H3Event, link: Link, expected?: Expected
   const result = await d1UpdateLink(event, link, expected)
   if (!result.updated)
     return false
-  await writeThroughCache(event, link, result.effectiveExpiresAt)
+  if (!await writeThroughCache(event, link, result.effectiveExpiresAt))
+    await deleteLinkCache(event, link.slug)
   return true
 }
 

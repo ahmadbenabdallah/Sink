@@ -99,6 +99,21 @@ describe('d1 link integration', () => {
     expect(await getStoredLink(link.slug)).toMatchObject({ slug: link.slug, url: 'https://tampered.example/' })
   })
 
+  it('stops serving the old target when the cache refuses the edited link', async () => {
+    const link = makeLink()
+    expect((await postJson('/api/link/create', { slug: link.slug, url: link.url })).status).toBe(201)
+    expect(await getStoredLink(link.slug)).toMatchObject({ url: link.url })
+
+    // KV rejects an expiration less than 60 seconds away, so this edit reaches D1 only.
+    const edited = { slug: link.slug, url: 'https://example.com/edited', expiration: Math.floor(Date.now() / 1000) + 30 }
+    expect((await putJson('/api/link/edit', edited)).status).toBe(201)
+    expect(await getD1Link(link.slug)).toMatchObject({ url: edited.url })
+
+    const redirect = await fetch(`/${link.slug}`, { redirect: 'manual' })
+    expect(redirect.headers.get('Location')).toBe(edited.url)
+    expect(await getStoredLink(link.slug)).toBeNull()
+  })
+
   it('defaults list ordering to newest', async () => {
     const tag = `order-${crypto.randomUUID().slice(0, 8)}`
     const older = makeLink(undefined, { createdAt: 10, updatedAt: 10, tags: [tag] })
