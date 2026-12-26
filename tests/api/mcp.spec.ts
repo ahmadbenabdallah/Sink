@@ -1072,6 +1072,17 @@ describe('/api/mcp accurate results', () => {
       expect(other.payload.result?.structuredContent.links).toEqual([])
     })
 
+    it('finds and counts a link by its slug, however long', async () => {
+      const slug = trackSlug(`mcp-long-slug-search-${crypto.randomUUID()}`)
+      await callTool('create_link', { url: TARGET, slug })
+
+      const { payload } = await callTool('search_links', { slug })
+      expect(payload.result?.structuredContent.links).toEqual([{ slug, url: TARGET, tags: [] }])
+
+      const { payload: counted } = await callTool('count_links', { slug })
+      expect(counted.result?.structuredContent.count).toBe(1)
+    })
+
     it('says that the url filter ignores the query string', async () => {
       const tools = (await readEnvelope(await postRpc(1, 'tools/list'))).result?.tools as { name: string, description: string, inputSchema: any }[]
       for (const name of ['search_links', 'count_links']) {

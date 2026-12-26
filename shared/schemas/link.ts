@@ -1,6 +1,7 @@
 import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
 import { LINK_PASSWORD_MASK_PREFIX } from '../utils/link-password'
+import { isWithinLinkSearchKeywordLimit, LINK_SEARCH_KEYWORD_MAX_BYTES } from '../utils/link-search'
 
 const { slugRegex, reserveSlug } = useAppConfig()
 
@@ -164,9 +165,9 @@ export const StoredLinkSchema = LinkFieldsSchema.extend({
 })
 
 const LinkKeywordSchema = z.string().trim().refine(
-  value => new TextEncoder().encode(value.toLowerCase().replace(/[!%_]/g, '!$&')).length <= 48,
-  { message: 'Search query must not exceed 48 UTF-8 bytes' },
-).describe('Case-insensitive substring matched against slug, URL, comment, or tag. Limited to 48 UTF-8 bytes.')
+  isWithinLinkSearchKeywordLimit,
+  { message: `Search query must not exceed ${LINK_SEARCH_KEYWORD_MAX_BYTES} UTF-8 bytes` },
+).describe(`Case-insensitive substring matched against slug, URL, comment, or tag. Limited to ${LINK_SEARCH_KEYWORD_MAX_BYTES} UTF-8 bytes.`)
 
 const LinkTagFilterSchema = z.string().trim().toLowerCase().min(1).max(32).describe('Exact tag match, normalized to lowercase.')
 const LinkStatusFilterSchema = z.enum(['active', 'expired', 'all']).default('active')
@@ -175,6 +176,7 @@ const LinkQueryLimitSchema = z.coerce.number().int().min(1).max(1000).default(20
 /** Read contracts shared by the REST link routes and the MCP link tools. */
 export const LinkFilterQuerySchema = z.object({
   q: LinkKeywordSchema.optional(),
+  slug: z.string().trim().min(1).max(SLUG_MAX_LENGTH).optional().describe('Short link slug matched as a whole.'),
   url: z.string().trim().url().max(MAX_URL_LENGTH).optional().describe('Target URL matched exactly.'),
   tag: LinkTagFilterSchema.optional(),
   status: LinkStatusFilterSchema,

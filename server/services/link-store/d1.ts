@@ -35,6 +35,7 @@ export interface ListLinksResult {
 
 export interface LinkFilterOptions {
   q?: string
+  slug?: string
   url?: string
   tag?: string
   status?: LinkStatus
@@ -442,11 +443,16 @@ export async function* d1IterateAllLinks(env: Cloudflare.Env): AsyncIterable<Lin
   } while (lastSlug)
 }
 
-function linkFilterCondition(db: ReturnType<typeof getDatabase>, options: LinkFilterOptions) {
+function linkFilterCondition(event: H3Event, db: ReturnType<typeof getDatabase>, options: LinkFilterOptions) {
   const status = options.status ?? 'active'
   const conditions = [statusCondition(status)]
   if (options.tag)
     conditions.push(exactTagCondition(db, options.tag))
+  if (options.slug) {
+    // The spellings the redirect tries, so a slug stored with capitals is found as typed.
+    const { caseSensitive } = useRuntimeConfig(event)
+    conditions.push(inArray(links.slug, caseSensitive ? [options.slug] : [options.slug.toLowerCase(), options.slug]))
+  }
   if (options.url)
     conditions.push(eq(links.normalizedUrl, withoutQuery(options.url)))
   if (options.q) {
@@ -464,7 +470,7 @@ function linkFilterCondition(db: ReturnType<typeof getDatabase>, options: LinkFi
 
 export async function d1SearchLinks(event: H3Event, options: SearchLinksOptions): Promise<LinkSearchItem[]> {
   const db = getDatabase(event)
-  let query = db.select({ slug: links.slug, url: options.storedUrl ? links.url : links.normalizedUrl, comment: links.comment }).from(links).where(linkFilterCondition(db, options)).orderBy(asc(links.slug)).$dynamic()
+  let query = db.select({ slug: links.slug, url: options.storedUrl ? links.url : links.normalizedUrl, comment: links.comment }).from(links).where(linkFilterCondition(event, db, options)).orderBy(asc(links.slug)).$dynamic()
   if (options.limit)
     query = query.limit(options.limit)
   const rows = await query
@@ -474,7 +480,7 @@ export async function d1SearchLinks(event: H3Event, options: SearchLinksOptions)
 
 export async function d1CountLinks(event: H3Event, options: LinkFilterOptions): Promise<number> {
   const db = getDatabase(event)
-  const [result] = await db.select({ count: count() }).from(links).where(linkFilterCondition(db, options))
+  const [result] = await db.select({ count: count() }).from(links).where(linkFilterCondition(event, db, options))
   return result?.count ?? 0
 }
 
