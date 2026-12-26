@@ -12,6 +12,9 @@ overrides:
   # changes: legacy :before-style pseudo-elements, which css-select rejects in both versions.
   # css-what 8 is ESM-only, which its require() loads via Node's require(esm).
   css-select>css-what: ^8.1.0
+  # css-select 5 only loads domutils as its default adapter; node-html-parser passes its own,
+  # so no domutils function runs. domutils 4 is ESM-only too and loads the same way.
+  css-select>domutils: ^4.1.0
   vitepress@1.6.4>vite: ^6.4.6
   # Security patches within the same major until wrangler / eslint plugins bump them.
   tinypool: ^2.2.0
