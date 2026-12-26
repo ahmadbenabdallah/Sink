@@ -134,6 +134,8 @@ describe('analytics filters', () => {
   it.each([
     ['region', 'blob7', '🇺🇸 Virginia,United States'],
     ['city', 'blob8', '🇺🇸 Ashburn,United States'],
+    ['url', 'blob2', 'https://example.com/map?at=1.5,2.5'],
+    ['device', 'blob14', 'iPhone14,3'],
   ])('matches a stored %s value whole and still splits other filters', (key, column, value) => {
     const filter = buildAnalyticsFilter({ ...baseQuery, [key]: value, country: 'US,CA' })
     const compiled = compileAnalyticsQuery(createAnalyticsQuery('events').selectAll().where(filter!))
