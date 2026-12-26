@@ -84,6 +84,7 @@
       "password_label": "Protection par mot de passe",
       "password_description": "Exiger un mot de passe pour accéder à ce lien court.",
       "password_placeholder": "Laisser vide pour désactiver",
+      "clear_password": "Effacer le mot de passe",
       "og_settings": "Paramètres OpenGraph",
       "og_title": "Titre",
       "og_title_placeholder": "Laisser vide pour utiliser le nom de domaine",
