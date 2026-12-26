@@ -252,7 +252,7 @@ describe('/', () => {
     })
     const slug = await createProxyLink('https://degraded.test/landing')
 
-    for (const disabled of ['', 'false']) {
+    for (const disabled of ['', 'false', '0', 'off', 'no', 'yes']) {
       env.NUXT_PUBLIC_LINK_PROXY_ENABLED = disabled
       const response = await fetch(`/${slug}`, { redirect: 'manual' })
       expect(response.status, `NUXT_PUBLIC_LINK_PROXY_ENABLED=${disabled}`).toBe(301)
@@ -260,6 +260,17 @@ describe('/', () => {
     }
     env.NUXT_PUBLIC_LINK_PROXY_ENABLED = 'true'
     expect(upstreamCalls('degraded.test').length).toBe(0)
+  })
+
+  it('proxies when the flag is 1', async () => {
+    mockUpstream({ 'numeric-flag.test': () => new Response('proxied') })
+    const slug = await createProxyLink('https://numeric-flag.test/')
+
+    env.NUXT_PUBLIC_LINK_PROXY_ENABLED = '1'
+    const response = await fetch(`/${slug}`, { redirect: 'manual' })
+    env.NUXT_PUBLIC_LINK_PROXY_ENABLED = 'true'
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('proxied')
   })
 
   it('refuses to proxy private or local targets', async () => {
