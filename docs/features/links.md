@@ -84,7 +84,7 @@ Because proxying applies only to the single request to `/:slug`, Sink:
 - **Does not route subpaths** (requests to `/:slug/subpath` are not forwarded to the destination).
 - **Does not proxy runtime requests** such as dynamic `import()`, `fetch()`, or WebSockets.
 
-For example, if the destination page references `<script src="/assets/app.js">` or `<link rel="stylesheet" href="./style.css">`, the browser will request those files from your Sink domain (`https://sink.example/assets/app.js`), resulting in 404 errors, broken styles, and script failures. Only self-contained pages whose assets use absolute external URLs (such as CDN links) can render properly.
+For example, if the destination page references `<script src="/assets/app.js">` or `<link rel="stylesheet" href="./style.css">`, the browser will request those files from your Sink domain (`https://sink.example/assets/app.js`), resulting in 404 errors, broken styles, and script failures. Only self-contained pages whose assets use absolute external URLs (such as CDN links) can render properly, and since proxied pages are sandboxed, their scripts do not run.
 
 ### How to enable
 

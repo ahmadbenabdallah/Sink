@@ -33,9 +33,13 @@ const PROXY_SKIPPED_RESPONSE_HEADERS = new Set([
   'content-encoding',
   'content-length',
   'keep-alive',
+  'nel',
   'proxy-authenticate',
+  'report-to',
+  'reporting-endpoints',
   'service-worker-allowed',
   'set-cookie',
+  'strict-transport-security',
   'te',
   'trailer',
   'transfer-encoding',
@@ -72,7 +76,7 @@ function buildUpstreamResponse(upstream: Response, privateCache: boolean): Respo
   }
   if (privateCache)
     headers.set('Cache-Control', 'private, no-store')
-  // Appended, not set: the upstream CSP stays, and browsers apply the last sandbox.
+  // Appended, not set: the upstream CSP stays, and a bare sandbox is the strictest however browsers combine the two.
   headers.append('Content-Security-Policy', 'sandbox')
   headers.set('X-Content-Type-Options', 'nosniff')
   return new Response(upstream.body, {

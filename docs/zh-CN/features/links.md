@@ -84,7 +84,7 @@ Sink 采用极简代理设计，不做全站代理，也不使用额外域名或
 - **不处理子路径：** 请求 `/:slug/subpath` 不会被转发到目标地址。
 - **不转发运行时请求：** 不会代理网页运行时的动态 `import()`、`fetch()` 或 WebSocket 连接。
 
-例如，若代理的目标网页包含 `<script src="/assets/app.js">` 或 `<link rel="stylesheet" href="./style.css">`，浏览器在加载这些资源时会直接请求 Sink 自身的域名（如 `https://sink.example/assets/app.js`），导致 404 错误、样式丢失及脚本执行异常。只有所有静态资源均使用绝对外部 URL（例如完整 CDN 链接）的独立页面才可能正常展示。
+例如，若代理的目标网页包含 `<script src="/assets/app.js">` 或 `<link rel="stylesheet" href="./style.css">`，浏览器在加载这些资源时会直接请求 Sink 自身的域名（如 `https://sink.example/assets/app.js`），导致 404 错误、样式丢失及脚本执行异常。只有所有静态资源均使用绝对外部 URL（例如完整 CDN 链接）的独立页面才可能正常展示；由于代理页面处于沙箱中，其中的脚本不会运行。
 
 ### 如何开启
 

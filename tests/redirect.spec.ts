@@ -411,6 +411,10 @@ describe('/', () => {
           'Set-Cookie': 'session=evil',
           'Service-Worker-Allowed': '/',
           'Clear-Site-Data': '"storage"',
+          'NEL': '{"report_to":"g","max_age":31536000}',
+          'Report-To': '{"group":"g","max_age":31536000,"endpoints":[{"url":"https://collector.example"}]}',
+          'Reporting-Endpoints': 'g="https://collector.example"',
+          'Strict-Transport-Security': 'max-age=0',
         },
       }),
     })
@@ -425,9 +429,11 @@ describe('/', () => {
     expect(response.headers.get('set-cookie')).toBeNull()
     expect(response.headers.get('service-worker-allowed')).toBeNull()
     expect(response.headers.get('clear-site-data')).toBeNull()
+    for (const name of ['nel', 'report-to', 'reporting-endpoints', 'strict-transport-security'])
+      expect(response.headers.get(name), name).toBeNull()
   })
 
-  it('puts its sandbox after an upstream one, because browsers apply the last', async () => {
+  it('puts its sandbox after an upstream one, so the upstream cannot relax it', async () => {
     mockUpstream({
       'relaxed.test': () => new Response('<html></html>', {
         headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': 'sandbox allow-scripts allow-same-origin' },
