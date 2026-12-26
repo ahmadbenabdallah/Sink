@@ -133,7 +133,8 @@ export function truncateUtf8(value: string, maxBytes: number): string {
 /**
  * Removes `'` and `\`, where the rollup cuts its resume key (`resumeBound`):
  * 500 values starting with one would stall that day's breakdown. Only for the
- * rollup dimensions copied from a header; browser and OS names cannot hold them.
+ * rollup dimensions read from a header. The parser's browser and OS names cannot
+ * hold them today; they are stripped so that a parser upgrade cannot change that.
  */
 function stripQuotes(value?: string): string | undefined {
   return value?.replace(/['\\]/g, '')
@@ -194,8 +195,8 @@ export function collectAccessLog(event: H3Event): AccessLogResult | undefined {
     city: `${getFlag(cf?.country)} ${[cf?.city, countryName].filter(Boolean).join(',')}`,
     timezone: cf?.timezone,
     language: stripQuotes(language),
-    os: uaInfo?.os?.name,
-    browser: uaInfo?.browser?.name,
+    os: stripQuotes(uaInfo?.os?.name),
+    browser: stripQuotes(uaInfo?.browser?.name),
     browserType: uaInfo?.browser?.type,
     device: stripQuotes(uaInfo?.device?.model),
     deviceType: uaInfo?.device?.type,

@@ -79,12 +79,14 @@ describe('collectAccessLog quotes and backslashes', () => {
   const android = (model: string) => `Mozilla/5.0 (Linux; Android 13; ${model} Build/T) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36`
 
   it.each(['\'', '\\'])('removes %s from the header values the rollup pages by', (character) => {
-    const { logs } = collectAccessLog(clickEvent(android(`${character}Pixel${character} 7`), {
+    const { logs, click } = collectAccessLog(clickEvent(android(`${character}Pixel${character} 7`), {
       'referer': 'https://\'news\'.example.com/a',
       'accept-language': `${character}fr${character}-CA,fr;q=0.9`,
     }))!
 
     expect(logs).toMatchObject({ referer: 'news.example.com', language: 'fr-CA', device: 'Pixel 7' })
+    // The webhook payload is not paged by the rollup and keeps what the visitor sent.
+    expect(click.referer).toBe('\'news\'.example.com')
   })
 
   it('keeps the apostrophe of a city or region from Cloudflare, and the raw user agent', () => {
