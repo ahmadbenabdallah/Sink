@@ -6,6 +6,9 @@ import { blobsMap } from './access-log'
 
 export type { Query }
 
+/** Stored values that can contain a comma ('<flag> <name>,<country name>', a target URL, 'iPhone14,3'), so never split. */
+const WHOLE_VALUE_KEYS: (keyof Query)[] = ['url', 'region', 'city', 'device']
+
 /** Analytics Engine queries never carry control characters. */
 export function hasControlCharacter(value: string): boolean {
   return [...value].some((character) => {
@@ -43,8 +46,7 @@ export function buildAnalyticsFilter(query: Query): RawBuilder<boolean> | undefi
     const value = query[queryKey]
     if (typeof value === 'string' && value) {
       const values = queryValues(value)
-      // Stored as '<flag> <name>,<country name>', so the comma is part of the value.
-      filters.push(inFilter(blobKey, queryKey === 'region' || queryKey === 'city' ? [value] : values)!)
+      filters.push(inFilter(blobKey, WHOLE_VALUE_KEYS.includes(queryKey) ? [value] : values)!)
     }
   }
 

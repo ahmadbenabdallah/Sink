@@ -36,9 +36,9 @@ beforeAll(async () => {
   await db.insert(analyticsExportSteps).values(rollupSteps.map((step, index) => ({ day: UNFINISHED, step, completedAt: index === 0 ? null : 1 })))
   await db.insert(analyticsDaily).values([
     { day: FINISHED[0]!, linkId: A, slug: 'a', visits: 10, visitors: 4, referers: 1 },
-    { day: FINISHED[0]!, linkId: B, slug: 'b', visits: 3, visitors: 3, referers: 0 },
+    { day: FINISHED[0]!, linkId: B, slug: 'b', visits: 3, visitors: 3, referers: 1 },
     { day: FINISHED[0]!, linkId: DELETED, slug: 'd', visits: 100, visitors: 50, referers: 9 },
-    { day: FINISHED[1]!, linkId: A, slug: 'a', visits: 5, visitors: 2, referers: 1 },
+    { day: FINISHED[1]!, linkId: A, slug: 'a', visits: 5, visitors: 2, referers: 2 },
     { day: UNFINISHED, linkId: A, slug: 'a', visits: 7, visitors: 7, referers: 7 },
   ])
   await db.insert(analyticsDailyBreakdown).values([
@@ -48,6 +48,12 @@ beforeAll(async () => {
     { dimension: 'country', day: FINISHED[0]!, linkId: DELETED, value: 'FR', visits: 100, visitors: 50 },
     { dimension: 'country', day: FINISHED[1]!, linkId: A, value: 'DE', visits: 5, visitors: 2 },
     { dimension: 'country', day: UNFINISHED, linkId: A, value: 'IT', visits: 7, visitors: 7 },
+    { dimension: 'referer', day: FINISHED[0]!, linkId: A, value: 'news.example', visits: 10, visitors: 4 },
+    { dimension: 'referer', day: FINISHED[0]!, linkId: B, value: 'news.example', visits: 3, visitors: 3 },
+    { dimension: 'referer', day: FINISHED[0]!, linkId: DELETED, value: 'deleted.example', visits: 100, visitors: 50 },
+    { dimension: 'referer', day: FINISHED[1]!, linkId: A, value: 'news.example', visits: 4, visitors: 1 },
+    { dimension: 'referer', day: FINISHED[1]!, linkId: A, value: '', visits: 1, visitors: 1 },
+    { dimension: 'referer', day: UNFINISHED, linkId: A, value: 'unfinished.example', visits: 7, visitors: 7 },
   ])
   await db.insert(deletedLinkIds).values({ id: DELETED, deletedAt: today })
 })
@@ -70,7 +76,18 @@ describe('analytics older than 88 days', { concurrent: false }, () => {
 
   it('applies the link and slug filters to the old days', async () => {
     expect((await get('/api/stats/counters', { ...OLD, id: A })).data).toEqual([{ id: A, visits: 15, visitors: 6, referers: 2 }])
-    expect((await get('/api/stats/counters', { ...OLD, slug: 'b' })).data).toEqual([{ visits: 3, visitors: 3, referers: 0 }])
+    expect((await get('/api/stats/counters', { ...OLD, slug: 'b' })).data).toEqual([{ visits: 3, visitors: 3, referers: 1 }])
+  })
+
+  it('counts a referer once over all the old days and links, and once per link by link id', async () => {
+    // The daily counts add up to 4: news.example twice for A and once for B, and direct visits.
+    expect((await get('/api/stats/counters', OLD)).data[0]).toMatchObject({ referers: 2 })
+    const byId = (await get('/api/stats/counters', { ...OLD, id: `${A},${B}` })).data
+    expect(byId).toHaveLength(2)
+    expect(byId).toEqual(expect.arrayContaining([
+      { id: A, visits: 15, visitors: 6, referers: 2 },
+      { id: B, visits: 3, visitors: 3, referers: 1 },
+    ]))
   })
 
   it('does not read the old days under a filter the daily rows cannot apply, and says so', async () => {

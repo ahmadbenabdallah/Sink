@@ -84,6 +84,7 @@
       "password_label": "Password Protection",
       "password_description": "Require a password to access this short link.",
       "password_placeholder": "Leave empty to disable",
+      "clear_password": "Remove password",
       "og_settings": "OpenGraph Settings",
       "og_title": "Title",
       "og_title_placeholder": "Leave empty to use URL hostname",

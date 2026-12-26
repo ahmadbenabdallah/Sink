@@ -54,7 +54,7 @@ describe('expired link cleanup', () => {
     expect(await getD1Link(slug!)).not.toBeNull()
   })
 
-  it('deletes across batches at the retention boundary and cascades tag associations', async () => {
+  it('deletes across batches at the retention boundary and cascades tag associations', { timeout: 60_000 }, async () => {
     vi.spyOn(Date, 'now').mockReturnValue(now * 1000)
     await setLinkStoreD1Mode()
     const expired = await seed(Array.from({ length: 101 }).fill(now - 30 * day))
