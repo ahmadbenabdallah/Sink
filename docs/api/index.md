@@ -32,7 +32,7 @@ Until you open **Dashboard → Links** once after deploy, most `/api/link/**` ca
 :::
 
 - `upsert` creates when free; if the short code exists, returns it with `status: "existing"` (does **not** overwrite)
-- `search` matches short code, URL, comment, and tags
+- `search` matches short code, URL, comment, and tags; send `slug` or `url` instead of `q` to look up one whole short code or destination URL
 - `check` probes target URLs from the server
 - `verify` checks how you are authenticated
 - `location` returns approximate coordinates when Cloudflare provides them

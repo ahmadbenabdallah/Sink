@@ -26,6 +26,7 @@ const [FilterTemplate, FilterComponent] = createReusableTemplate()
 
 const isDesktop = useMediaQuery('(min-width: 640px)')
 const { height: visualViewportHeight } = useWindowSize({ type: 'visual' })
+const resolveSearchSelector = useLinkSearchSelector()
 
 const links = ref<FilterLink[]>([])
 const isOpen = shallowRef(false)
@@ -69,8 +70,8 @@ function cancelSearch() {
 }
 
 async function getLinks(query: string) {
-  const normalizedQuery = query.trim()
-  if (!normalizedQuery)
+  const selector = resolveSearchSelector(query)
+  if (!selector)
     return
 
   requestController?.abort()
@@ -84,7 +85,7 @@ async function getLinks(query: string) {
     const data = await useAPI<FilterLink[]>('/api/link/search', {
       signal: controller.signal,
       query: {
-        q: normalizedQuery,
+        ...selector,
         limit: 50,
       },
     })

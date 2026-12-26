@@ -96,9 +96,9 @@ claude mcp add --transport http sink https://your-domain/api/mcp --header "Autho
 | 工具                     | 级别     | 说明                                                |
 | ------------------------ | -------- | --------------------------------------------------- |
 | `list_links`             | `read`   | 按最新优先列出链接，支持游标分页。                  |
-| `search_links`           | `read`   | 按关键字或目标 URL 搜索链接。                       |
+| `search_links`           | `read`   | 按关键字、短链码或目标 URL 搜索链接。               |
 | `get_link`               | `read`   | 按 slug 读取单个链接。                              |
-| `count_links`            | `read`   | 统计匹配关键字、URL、标签或状态的链接数量。         |
+| `count_links`            | `read`   | 统计匹配关键字、短链码、URL、标签或状态的链接数量。 |
 | `list_tags`              | `read`   | 列出正在使用的标签及其链接数量。                    |
 | `get_analytics_counters` | `read`   | 总访问量、访客数与来源数。                          |
 | `get_analytics_views`    | `read`   | 按分钟、小时或天分桶的访问量与访客数。              |

@@ -96,9 +96,9 @@ An agent sees only the tools its level allows. A tool above the level is not lis
 | Tool                     | Level    | Description                                                           |
 | ------------------------ | -------- | --------------------------------------------------------------------- |
 | `list_links`             | `read`   | List links newest first, with cursor pagination.                      |
-| `search_links`           | `read`   | Search links by keyword or destination URL.                           |
+| `search_links`           | `read`   | Search links by keyword, slug, or destination URL.                    |
 | `get_link`               | `read`   | Read a single link by slug.                                           |
-| `count_links`            | `read`   | Count links matching a keyword, URL, tag, or status.                  |
+| `count_links`            | `read`   | Count links matching a keyword, slug, URL, tag, or status.            |
 | `list_tags`              | `read`   | List tags in use and how many links carry each.                       |
 | `get_analytics_counters` | `read`   | Total visits, visitors, and referers.                                 |
 | `get_analytics_views`    | `read`   | Visits and visitors bucketed by minute, hour, or day.                 |
