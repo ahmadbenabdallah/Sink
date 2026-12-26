@@ -147,5 +147,7 @@ describe('analytics filters', () => {
       .toThrow('Analytics filters must not contain control characters')
     expect(() => buildAnalyticsFilter({ ...baseQuery, id: 'safe\u007Funsafe' }))
       .toThrow('Analytics filters must not contain control characters')
+    expect(() => buildAnalyticsFilter({ ...baseQuery, city: '🇺🇸 Ashburn,United\nStates' }))
+      .toThrow('Analytics filters must not contain control characters')
   })
 })
