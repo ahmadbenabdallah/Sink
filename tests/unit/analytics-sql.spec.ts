@@ -131,6 +131,17 @@ describe('analytics filters', () => {
     expect(compiled.match(/ and /g)).toHaveLength(4)
   })
 
+  it.each([
+    ['region', 'blob7', '🇺🇸 Virginia,United States'],
+    ['city', 'blob8', '🇺🇸 Ashburn,United States'],
+  ])('matches a stored %s value whole and still splits other filters', (key, column, value) => {
+    const filter = buildAnalyticsFilter({ ...baseQuery, [key]: value, country: 'US,CA' })
+    const compiled = compileAnalyticsQuery(createAnalyticsQuery('events').selectAll().where(filter!))
+
+    expect(compiled).toContain(`${column} in ('${value}')`)
+    expect(compiled).toContain('blob6 in (\'US\', \'CA\')')
+  })
+
   it('rejects control characters in query filters', () => {
     expect(() => buildAnalyticsFilter({ ...baseQuery, slug: 'safe\nunsafe' }))
       .toThrow('Analytics filters must not contain control characters')
