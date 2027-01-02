@@ -28,7 +28,7 @@ overrides:
   # Major bump, safe here: node-pre-gyp loads tar only in its install/package
   # commands, which nothing runs; @vercel/nft uses only its binary lookup.
   # Drop once node-pre-gyp itself moves past tar 7.
-  '@mapbox/node-pre-gyp>tar': ^8.2.0
+  '@mapbox/node-pre-gyp>tar': ^8.2.5
 peerDependencyRules:
   allowedVersions:
     # Optional peers with ranges stricter than needed; build, lint and the full
